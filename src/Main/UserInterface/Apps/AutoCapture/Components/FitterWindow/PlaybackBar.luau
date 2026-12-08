@@ -13,10 +13,12 @@ local RenderPriorities = require(appRoot.RenderPriorities)
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 
-local PLAY_ICON = assert(Lucide.GetAsset("play", 16))
-local PAUSE_ICON = assert(Lucide.GetAsset("pause", 16))
-local STEP_FORWARD_ICON = assert(Lucide.GetAsset("step-forward", 16))
-local STEP_BACKWARD_ICON = assert(Lucide.GetAsset("step-back", 16))
+-- 48px art drawn at 16px, so the strokes stay sharp when the viewport is scaled up for the monitor
+local PLAY_ICON = assert(Lucide.GetAsset("play", 48))
+local PAUSE_ICON = assert(Lucide.GetAsset("pause", 48))
+local STEP_FORWARD_ICON = assert(Lucide.GetAsset("step-forward", 48))
+local STEP_BACKWARD_ICON = assert(Lucide.GetAsset("step-back", 48))
+local ICON_SIZE = UDim2.fromOffset(16, 16)
 
 export type Props = {
 	AnchorPoint: Vector2?,
@@ -114,6 +116,7 @@ end
 local function HoldLucideIconButton(props: {
 	Size: UDim2,
 	Icon: typeof(PLAY_ICON),
+	IconSize: UDim2,
 	OnStep: (number) -> (),
 	LayoutOrder: number,
 	Disabled: boolean?,
@@ -123,6 +126,7 @@ local function HoldLucideIconButton(props: {
 
 	return React.createElement(LucideIconButton, {
 		Size = props.Size,
+		IconSize = props.IconSize,
 		Icon = props.Icon,
 
 		OnMouseButton1Down = function()
@@ -205,6 +209,7 @@ local function PlaybackBar(props: Props)
 
 				StepBackward = React.createElement(HoldLucideIconButton, {
 					Size = UDim2.fromOffset(22, 22),
+					IconSize = ICON_SIZE,
 					Icon = STEP_BACKWARD_ICON,
 					OnStep = function(steps)
 						track.setPosition(track.position - 0.01 * steps)
@@ -215,6 +220,7 @@ local function PlaybackBar(props: Props)
 
 				PlayPause = React.createElement(LucideIconButton, {
 					Size = UDim2.fromOffset(22, 22),
+					IconSize = ICON_SIZE,
 					Icon = if track.speed > 0 then PAUSE_ICON else PLAY_ICON,
 					OnActivated = function()
 						local newSpeed = if track.speed > 0 then 0 else 1
@@ -226,6 +232,7 @@ local function PlaybackBar(props: Props)
 
 				StepForward = React.createElement(HoldLucideIconButton, {
 					Size = UDim2.fromOffset(22, 22),
+					IconSize = ICON_SIZE,
 					Icon = STEP_FORWARD_ICON,
 					OnStep = function(steps)
 						track.setPosition(track.position + 0.01 * steps)
