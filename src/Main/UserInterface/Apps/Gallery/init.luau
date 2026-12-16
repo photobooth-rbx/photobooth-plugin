@@ -17,44 +17,28 @@ local Toolbar = require(uiRoot.Helpers.Toolbar)
 local Gallery = require(script.Components.Gallery)
 local Uploader = require(script.Components.Uploader)
 
-local function tryUpload(_index: number, name: string, editImage: EditableImage, creator: Uploader.Creator): number?
-	local ok, result = pcall(function()
-		return AssetService:CreatePlatformContentAsync(editImage, Enum.AssetType.Image, {
-			CreatorId = creator.Id,
-			CreatorType = creator.Type,
+local function tryUpload(_index: number, name: string, editImage: EditableImage, creator: Uploader.Creator): number
+	local content = AssetService:CreatePlatformContentAsync(editImage, Enum.AssetType.Image, {
+		CreatorId = creator.Id,
+		CreatorType = creator.Type,
 
-			Name = name,
-			Description = table.concat({
-				"Uploaded with the Photobooth plugin.",
-				"",
-				HttpService:JSONEncode({
-					Dimensions = { editImage.Size.X, editImage.Size.Y },
-					Version = Wally.package.version,
-				}),
-			}, "\n"),
-		})
-	end)
+		Name = name,
+		Description = table.concat({
+			"Uploaded with the Photobooth plugin.",
+			"",
+			HttpService:JSONEncode({
+				Dimensions = { editImage.Size.X, editImage.Size.Y },
+				Version = Wally.package.version,
+			}),
+		}, "\n"),
+	})
 
-	if ok then
-		local assetId = tonumber(string.match(result.Uri or "", "^rbxassetid://(%d+)"))
-		if assetId then
-			return assetId
-		end
-
-		warn(`Upload returned unexpected content: {result.Uri}`)
-		return nil
+	local assetId = tonumber(string.match(content.Uri or "", "^rbxassetid://(%d+)"))
+	if not assetId then
+		error(`Upload returned unexpected content: {content.Uri}`)
 	end
 
-	if type(result) == "table" then
-		warn(`{result.Code}: {result.Message}`)
-		if result.Code == "RateLimited" and result.RetryAfter then
-			task.wait(result.RetryAfter)
-		end
-	else
-		warn(result)
-	end
-
-	return nil
+	return assetId
 end
 
 local GalleryApp = {}

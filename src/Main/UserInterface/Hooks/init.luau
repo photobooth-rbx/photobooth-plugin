@@ -11,10 +11,8 @@ local useShake = require(script.Animation.useShake)
 
 -- Plugin
 local usePlugin = require(script.Plugin.usePlugin)
-local useIsStory = require(script.Plugin.useIsStory)
 local useDockButton = require(script.Plugin.useDockButton)
 local useIsLocalPlugin = require(script.Plugin.useIsLocalPlugin)
-local useHasCreateAssetPermission = require(script.Plugin.useHasCreateAssetPermission)
 
 -- Photobooth specific
 local useLatestVersion = require(script.Photobooth.useLatestVersion)
@@ -35,10 +33,8 @@ return {
 	useShake = useShake,
 
 	usePlugin = usePlugin,
-	useIsStory = useIsStory,
 	useDockButton = useDockButton,
 	useIsLocalPlugin = useIsLocalPlugin,
-	useHasCreateAssetPermission = useHasCreateAssetPermission,
 
 	useLatestVersion = useLatestVersion,
 	useEditableImageInfos = useEditableImageInfos,

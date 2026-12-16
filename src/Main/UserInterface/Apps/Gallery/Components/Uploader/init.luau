@@ -226,7 +226,7 @@ local function Uploader(props: Props)
 				GroupId = groupId,
 				SetGroupId = setGroupId,
 
-				GroupError = upload.groupError,
+				ErrorText = upload.errorText,
 
 				Disabled = props.Disabled or isBusy,
 			}),

@@ -22,7 +22,7 @@ export type UploadStatus = "Waiting" | "Queued" | "InProgress" | "Complete" | "F
 
 export type Phase = "Idle" | "Validating" | "Uploading" | "Complete"
 
-export type TryUpload = (number, string, EditableImage, Creator) -> number?
+export type TryUpload = (number, string, EditableImage, Creator) -> number
 export type TestCreator = (Creator) -> boolean
 
 export type Params = {
@@ -37,12 +37,41 @@ export type Controller = {
 	statuses: { UploadStatus },
 	assetIds: { [number]: number },
 	output: Output,
-	groupError: string?,
+	errorText: string?,
 
 	start: (creator: Creator) -> (),
 	cancel: (index: number) -> (),
 	reset: () -> (),
 }
+
+type UploadError = {
+	Code: string?,
+	Reason: string?,
+	Message: string?,
+	RetryAfter: number?,
+}
+
+local function asUploadError(err: any): UploadError?
+	if type(err) == "table" and type(err.Code) == "string" then
+		return err :: UploadError
+	end
+	return nil
+end
+
+local function formatError(err: any): string
+	local uploadError = asUploadError(err)
+	if uploadError then
+		return `{uploadError.Code}: {uploadError.Message}`
+	end
+	return tostring(err)
+end
+
+local function getNotAllowedText(err: UploadError): string
+	if err.Reason == "Prompted" then
+		return "Allow the prompt, then try again."
+	end
+	return "Upload not allowed. See Output."
+end
 
 local function useUpload(params: Params): Controller
 	local liveInfos = params.UploadInfos
@@ -52,20 +81,22 @@ local function useUpload(params: Params): Controller
 	local phase, setPhase = React.useState("Idle" :: Phase)
 
 	local clearThreadRef = React.useRef(nil :: thread?)
-	local groupError, setGroupErrorRaw = React.useState(nil :: string?)
-	local setGroupError = React.useCallback(function(msg: string?, clearDelay: number?)
+	local errorText, setErrorTextRaw = React.useState(nil :: string?)
+	local setErrorText = React.useCallback(function(msg: string?, clearDelay: number?)
 		if clearThreadRef.current then
 			task.cancel(clearThreadRef.current)
 			clearThreadRef.current = nil
 		end
 
-		setGroupErrorRaw(msg)
+		setErrorTextRaw(msg)
 		if clearDelay then
 			clearThreadRef.current = task.delay(clearDelay, function()
-				setGroupErrorRaw(nil)
+				setErrorTextRaw(nil)
 			end)
 		end
 	end, {})
+
+	local notAllowedRef = React.useRef(nil :: UploadError?)
 
 	local statusesBinding, setStatuses = React.useBinding(table.create(#infos, "Waiting" :: UploadStatus))
 	local statuses = Hooks.useBindingState(statusesBinding) :: { UploadStatus }
@@ -110,16 +141,23 @@ local function useUpload(params: Params): Controller
 				local success, value = pcall(params.TryUpload, index, info.Name, info.EditableImage, creator)
 				if success then
 					assetId = value
-				else
-					warn(value)
-				end
-
-				if assetId then
 					break
 				end
 
+				local uploadError = asUploadError(value)
+				if uploadError and uploadError.Code == "NotAllowed" then
+					notAllowedRef.current = uploadError
+					break
+				end
+
+				warn(formatError(value))
+
 				if attempt < MAX_ATTEMPTS then
-					task.wait(RETRY_DELAY * attempt)
+					local delay = RETRY_DELAY * attempt
+					if uploadError and uploadError.Code == "RateLimited" and uploadError.RetryAfter then
+						delay = math.max(delay, uploadError.RetryAfter)
+					end
+					task.wait(delay)
 				end
 			end
 
@@ -153,7 +191,8 @@ local function useUpload(params: Params): Controller
 	end
 
 	local function start(creator: Creator)
-		setGroupError(nil)
+		setErrorText(nil)
+		notAllowedRef.current = nil
 
 		local snapshot = table.clone(infos)
 		setFrozenInfos(snapshot)
@@ -162,7 +201,7 @@ local function useUpload(params: Params): Controller
 			if creator.Type == Enum.AssetCreatorType.Group then
 				setPhase("Validating")
 				if not params.TestCreator(creator) then
-					setGroupError("Could not upload to this group.", 3)
+					setErrorText("Could not upload to this group.", 3)
 					setFrozenInfos(nil :: any)
 					setPhase("Idle")
 					return
@@ -180,6 +219,17 @@ local function useUpload(params: Params): Controller
 			for index, info in snapshot do
 				if getStatus(index) ~= "Cancel" then
 					uploadOne(runTrove, index, info, creator)
+				end
+
+				local notAllowed = notAllowedRef.current
+				if notAllowed then
+					runTrove:Destroy()
+					warn(formatError(notAllowed))
+					setErrorText(getNotAllowedText(notAllowed), 5)
+					setFrozenInfos(nil :: any)
+					setStatuses(table.create(#snapshot, "Waiting" :: UploadStatus))
+					setPhase("Idle")
+					return
 				end
 			end
 			runTrove:Destroy()
@@ -220,7 +270,7 @@ local function useUpload(params: Params): Controller
 		statuses = statuses,
 		assetIds = assetIdRef.current,
 		output = outputRef.current,
-		groupError = groupError,
+		errorText = errorText,
 
 		start = start,
 		cancel = cancel,
