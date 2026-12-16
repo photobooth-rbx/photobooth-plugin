@@ -15,6 +15,47 @@ local uiRoot = script:FindFirstAncestor("UserInterface")
 local Toolbar = require(uiRoot.Helpers.Toolbar)
 
 local Gallery = require(script.Components.Gallery)
+local Uploader = require(script.Components.Uploader)
+
+local function tryUpload(_index: number, name: string, editImage: EditableImage, creator: Uploader.Creator): number?
+	local ok, result = pcall(function()
+		return AssetService:CreatePlatformContentAsync(editImage, Enum.AssetType.Image, {
+			CreatorId = creator.Id,
+			CreatorType = creator.Type,
+
+			Name = name,
+			Description = table.concat({
+				"Uploaded with the Photobooth plugin.",
+				"",
+				HttpService:JSONEncode({
+					Dimensions = { editImage.Size.X, editImage.Size.Y },
+					Version = Wally.package.version,
+				}),
+			}, "\n"),
+		})
+	end)
+
+	if ok then
+		local assetId = tonumber(string.match(result.Uri or "", "^rbxassetid://(%d+)"))
+		if assetId then
+			return assetId
+		end
+
+		warn(`Upload returned unexpected content: {result.Uri}`)
+		return nil
+	end
+
+	if type(result) == "table" then
+		warn(`{result.Code}: {result.Message}`)
+		if result.Code == "RateLimited" and result.RetryAfter then
+			task.wait(result.RetryAfter)
+		end
+	else
+		warn(result)
+	end
+
+	return nil
+end
 
 local GalleryApp = {}
 
@@ -101,32 +142,7 @@ function GalleryApp.mount(plugin: Plugin, toolbar: Toolbar.Toolbar)
 				BackgroundType = backgroundType,
 				SetBackgroundType = setBackgroundType,
 
-				TryUpload = function(_i, name, editImage, creator)
-					local result: Enum.CreateAssetResult
-					local value: number | string
-
-					result, value = AssetService:CreateAssetAsync(editImage, Enum.AssetType.Image, {
-						CreatorId = creator.Id,
-						CreatorType = creator.Type,
-
-						Name = name,
-						Description = table.concat({
-							"Uploaded with the Photobooth plugin.",
-							"",
-							HttpService:JSONEncode({
-								Dimensions = { editImage.Size.X, editImage.Size.Y },
-								Version = Wally.package.version,
-							}),
-						}, "\n"),
-					})
-
-					if result == Enum.CreateAssetResult.Success then
-						return value :: number
-					end
-
-					warn(value :: string)
-					return nil
-				end,
+				TryUpload = tryUpload,
 				TestCreator = function(creator)
 					return creator.Id > 0
 				end,
