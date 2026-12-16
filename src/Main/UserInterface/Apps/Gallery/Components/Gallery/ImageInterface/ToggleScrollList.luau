@@ -16,6 +16,7 @@ local LIST_ICON = LucideIcon.get("layout-list", 16)
 
 local N_COLUMNS = 3
 local COLUMN_PADDING_SCALE = 0.025
+local UPLOAD_HEIGHT = 36
 
 export type Props = {
 	AnchorPoint: Vector2,
@@ -41,8 +42,6 @@ export type Props = {
 
 local function ToggleScrollList(props: Props)
 	local theme = StudioComponents.useTheme()
-	local hasCreateAssetPermission = Hooks.useHasCreateAssetPermission()
-	local isStory = Hooks.useIsStory()
 
 	local isGridView = StateManager.settings:useSpecific()(function(state)
 		return state.galleryListGridView
@@ -55,7 +54,6 @@ local function ToggleScrollList(props: Props)
 	local cellSize = (scrollAbsSize.X - cellPadding * (N_COLUMNS + 1)) / N_COLUMNS
 
 	local nSelected = #props.EditableImageInfos
-	local uploadHeight = if isStory or hasCreateAssetPermission then 36 else 0
 
 	local lines: { [string]: React.Node } = {}
 	for i, info in props.EditableImageInfos do
@@ -322,7 +320,7 @@ local function ToggleScrollList(props: Props)
 		ScrollContainer = React.createElement("Frame", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, props.TitleHeight),
-			Size = UDim2.new(1, 0, 1, -props.TitleHeight - uploadHeight),
+			Size = UDim2.new(1, 0, 1, -props.TitleHeight - UPLOAD_HEIGHT),
 			ref = scrollRef,
 		}, {
 			Scroll = React.createElement(StudioProperties.VerticalScroll, {
@@ -357,8 +355,7 @@ local function ToggleScrollList(props: Props)
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, uploadHeight),
-			Visible = uploadHeight > 0,
+			Size = UDim2.new(1, 0, 0, UPLOAD_HEIGHT),
 			ClipsDescendants = true,
 		}, {
 			Padding = React.createElement("UIPadding", {

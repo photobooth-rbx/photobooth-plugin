@@ -10,7 +10,7 @@ type Props = {
 	GroupId: number,
 	SetGroupId: (number) -> (),
 
-	GroupError: string?,
+	ErrorText: string?,
 
 	Disabled: boolean,
 }
@@ -39,7 +39,7 @@ local function CreatorSelect(props: Props)
 			Padding = UDim.new(0, 4),
 		}),
 
-		Inputs = not props.GroupError and React.createElement(React.Fragment, nil, {
+		Inputs = not props.ErrorText and React.createElement(React.Fragment, nil, {
 			Label = React.createElement(StudioComponents.Label, {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0, 44, 1, 0),
@@ -98,13 +98,13 @@ local function CreatorSelect(props: Props)
 			}),
 		}),
 
-		Error = props.GroupError and React.createElement("TextLabel", {
+		Error = props.ErrorText and React.createElement("TextLabel", {
 			ZIndex = 5,
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 0, 0, -4),
 			Size = UDim2.new(1, -4, 0, StudioComponents.Constants.DefaultTextSize + 8),
 
-			Text = props.GroupError,
+			Text = props.ErrorText,
 			TextColor3 = theme:GetColor(Enum.StudioStyleGuideColor.ErrorText),
 			TextSize = StudioComponents.Constants.DefaultTextSize,
 			TextXAlignment = Enum.TextXAlignment.Left,

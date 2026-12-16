@@ -6,7 +6,7 @@ local uiRoot = script:FindFirstAncestor("UserInterface")
 local OverlayMenu = require(uiRoot.Components.OverlayMenu)
 local Hooks = require(uiRoot.Hooks)
 
-local Uploader = require(uiRoot.Apps.Upload.Components.Uploader)
+local Uploader = require(script.Parent.Uploader)
 
 local useImageControls = require(script.ImageInterface.useImageControls)
 
