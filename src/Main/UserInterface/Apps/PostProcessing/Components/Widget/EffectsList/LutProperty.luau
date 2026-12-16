@@ -3,15 +3,15 @@ local StudioService = game:GetService("StudioService")
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local postProcessingRoot = script:FindFirstAncestor("PostProcessing")
 local Controller = require(postProcessingRoot.Controller)
 local CubeLut = require(postProcessingRoot.Controller.CubeLut)
 
-local CLEAR_ICON = assert(Lucide.GetAsset("trash", 16))
-local IMPORT_ICON = assert(Lucide.GetAsset("folder-open", 16))
+local CLEAR_ICON = LucideIcon.get("trash", 16)
+local IMPORT_ICON = LucideIcon.get("folder-open", 16)
 
 local ICON_WIDTH = 22
 

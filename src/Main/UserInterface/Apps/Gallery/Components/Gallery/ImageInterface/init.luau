@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -14,8 +14,8 @@ local ImageViewer = require(script.ImageViewer)
 
 local SPLIT_UDIM = UDim.new(0.25, 0)
 
-local MAXIMIZE_ICON = assert(Lucide.GetAsset("chevrons-right", 16))
-local MINIMIZE_ICON = assert(Lucide.GetAsset("chevrons-left", 16))
+local MAXIMIZE_ICON = LucideIcon.get("chevrons-right", 16)
+local MINIMIZE_ICON = LucideIcon.get("chevrons-left", 16)
 
 export type Props = {
 	AnchorPoint: Vector2,
@@ -116,7 +116,7 @@ local function ImageInterface(props: Props)
 			MinMaxButton = React.createElement(LucideIconButton, {
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.new(1, 0, 1, 0),
-				Size = UDim2.fromOffset(minMaxIcon.ImageRectSize.X, minMaxIcon.ImageRectSize.Y),
+				Size = UDim2.fromOffset(minMaxIcon.Size.X, minMaxIcon.Size.Y),
 
 				Icon = minMaxIcon,
 				GetColor = function(modifier)

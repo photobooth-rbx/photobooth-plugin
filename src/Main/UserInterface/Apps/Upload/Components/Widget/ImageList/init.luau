@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -8,8 +8,8 @@ local Hooks = require(uiRoot.Hooks)
 
 local InstanceList = require(script.InstanceList)
 
-local IMAGE_ICON = assert(Lucide.GetAsset("images", 48))
-local UPLOAD_ICON = assert(Lucide.GetAsset("upload", 16))
+local IMAGE_ICON = LucideIcon.get("images", 48)
+local UPLOAD_ICON = LucideIcon.get("upload", 16)
 
 type EditableImageInfo = Hooks.EditableImageInfo
 
@@ -72,7 +72,7 @@ local function ImageList(props: Props)
 
 			Icon = React.createElement("ImageLabel", {
 				LayoutOrder = 0,
-				Size = UDim2.fromOffset(IMAGE_ICON.ImageRectSize.X, IMAGE_ICON.ImageRectSize.Y),
+				Size = UDim2.fromOffset(IMAGE_ICON.Size.X, IMAGE_ICON.Size.Y),
 				BackgroundTransparency = 1,
 				Image = IMAGE_ICON.Url,
 				ImageColor3 = theme:GetColor(Enum.StudioStyleGuideColor.MainText),
@@ -115,7 +115,7 @@ local function ImageList(props: Props)
 					Image = UPLOAD_ICON.Url,
 					RectSize = UPLOAD_ICON.ImageRectSize,
 					RectOffset = UPLOAD_ICON.ImageRectOffset,
-					Size = Vector2.new(UPLOAD_ICON.ImageRectSize.X, UPLOAD_ICON.ImageRectSize.Y),
+					Size = UPLOAD_ICON.Size,
 					UseThemeColor = true,
 				},
 

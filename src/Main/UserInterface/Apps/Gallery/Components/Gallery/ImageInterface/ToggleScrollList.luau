@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local StateManager = require(pluginRoot.Main.StateManager)
@@ -10,9 +10,9 @@ local uiRoot = script:FindFirstAncestor("UserInterface")
 local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 local Hooks = require(uiRoot.Hooks)
 
-local UPLOAD_ICON = assert(Lucide.GetAsset("upload", 16))
-local GRID_ICON = assert(Lucide.GetAsset("layout-grid", 16))
-local LIST_ICON = assert(Lucide.GetAsset("layout-list", 16))
+local UPLOAD_ICON = LucideIcon.get("upload", 16)
+local GRID_ICON = LucideIcon.get("layout-grid", 16)
+local LIST_ICON = LucideIcon.get("layout-list", 16)
 
 local N_COLUMNS = 3
 local COLUMN_PADDING_SCALE = 0.025
@@ -386,7 +386,7 @@ local function ToggleScrollList(props: Props)
 						Image = UPLOAD_ICON.Url,
 						RectSize = UPLOAD_ICON.ImageRectSize,
 						RectOffset = UPLOAD_ICON.ImageRectOffset,
-						Size = Vector2.new(UPLOAD_ICON.ImageRectSize.X, UPLOAD_ICON.ImageRectSize.Y),
+						Size = UPLOAD_ICON.Size,
 						UseThemeColor = true,
 					},
 				}),

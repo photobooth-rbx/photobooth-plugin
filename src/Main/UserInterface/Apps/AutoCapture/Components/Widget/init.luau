@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -14,8 +14,8 @@ local InstanceList = require(script.InstanceList)
 
 local BUTTONS_HEIGHT = 38
 
-local CAPTURE_ICON = assert(Lucide.GetAsset("camera", 16))
-local CAPTURE_ALL_ICON = assert(Lucide.GetAsset("switch-camera", 16))
+local CAPTURE_ICON = LucideIcon.get("camera", 16)
+local CAPTURE_ALL_ICON = LucideIcon.get("switch-camera", 16)
 
 export type ListElement = InstanceList.ListElement<PVInstance>
 
@@ -145,7 +145,7 @@ local function Widget(props: Props)
 						Image = CAPTURE_ALL_ICON.Url,
 						RectSize = CAPTURE_ALL_ICON.ImageRectSize,
 						RectOffset = CAPTURE_ALL_ICON.ImageRectOffset,
-						Size = Vector2.new(CAPTURE_ALL_ICON.ImageRectSize.X, CAPTURE_ALL_ICON.ImageRectSize.Y),
+						Size = CAPTURE_ALL_ICON.Size,
 						UseThemeColor = true,
 					},
 				}),
@@ -169,7 +169,7 @@ local function Widget(props: Props)
 						Image = CAPTURE_ICON.Url,
 						RectSize = CAPTURE_ICON.ImageRectSize,
 						RectOffset = CAPTURE_ICON.ImageRectOffset,
-						Size = Vector2.new(CAPTURE_ICON.ImageRectSize.X, CAPTURE_ICON.ImageRectSize.Y),
+						Size = CAPTURE_ICON.Size,
 						UseThemeColor = true,
 					},
 				}),

@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
@@ -14,7 +14,7 @@ local Hooks = require(uiRoot.Hooks)
 
 local FORCE_EXPANDED_GROUPS = true
 
-local REFRESH_ICON = assert(Lucide.GetAsset("refresh-cw", 16))
+local REFRESH_ICON = LucideIcon.get("refresh-cw", 16)
 
 local function useDropdown(arr: { string })
 	local dropdownItems = Hooks.useConstant(function()
@@ -85,7 +85,7 @@ local function ScaleOSComponent(props: { Disabled: boolean?, LayoutOrder: number
 			Refresh = React.createElement("ImageLabel", {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(REFRESH_ICON.ImageRectSize.X, REFRESH_ICON.ImageRectSize.Y),
+				Size = UDim2.fromOffset(REFRESH_ICON.Size.X, REFRESH_ICON.Size.Y),
 				BackgroundTransparency = 1,
 				ImageRectOffset = REFRESH_ICON.ImageRectOffset,
 				ImageRectSize = REFRESH_ICON.ImageRectSize,

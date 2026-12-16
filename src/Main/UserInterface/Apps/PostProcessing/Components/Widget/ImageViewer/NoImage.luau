@@ -1,9 +1,9 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
-local IMAGE_ICON = assert(Lucide.GetAsset("images", 48))
+local IMAGE_ICON = LucideIcon.get("images", 48)
 
 export type Props = {
 	AnchorPoint: Vector2,
@@ -30,7 +30,7 @@ local function DisplayNoImage(props: Props)
 
 		Icon = React.createElement("ImageLabel", {
 			LayoutOrder = 0,
-			Size = UDim2.fromOffset(IMAGE_ICON.ImageRectSize.X, IMAGE_ICON.ImageRectSize.Y),
+			Size = UDim2.fromOffset(IMAGE_ICON.Size.X, IMAGE_ICON.Size.Y),
 			BackgroundTransparency = 1,
 			Image = IMAGE_ICON.Url,
 			ImageColor3 = theme:GetColor(Enum.StudioStyleGuideColor.MainText),

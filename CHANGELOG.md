@@ -1,8 +1,8 @@
 # Changelog
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-### [2.12.2] - 2026/12/07
-- Draw the auto capture playback icons from the 48px sheet at 16px so they stay sharp on scaled displays.
+### Unreleased
+- Draw Lucide icons from the 48px sheet at their display size so they stay sharp on scaled displays.
 
 ### [2.12.1] - 2026/11/04
 - Fix swapping between auto capture targets with orthographic projection type turned on.

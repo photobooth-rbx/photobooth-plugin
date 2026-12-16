@@ -3,7 +3,7 @@ local StudioService = game:GetService("StudioService")
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -15,11 +15,11 @@ local UnderlineTextButton = require(script.UnderlineTextButton)
 local HEADER_HEIGHT = 23
 local ELEMENT_HEIGHT = 23
 
-local CLEAR_ICON = assert(Lucide.GetAsset("circle-x", 16))
-local CLEAR_ALL_ICON = assert(Lucide.GetAsset("trash", 12))
+local CLEAR_ICON = LucideIcon.get("circle-x", 16)
+local CLEAR_ALL_ICON = LucideIcon.get("trash", 12)
 
-local LEFT_ICON = assert(Lucide.GetAsset("chevron-left", 16))
-local RIGHT_ICON = assert(Lucide.GetAsset("chevron-right", 16))
+local LEFT_ICON = LucideIcon.get("chevron-left", 16)
+local RIGHT_ICON = LucideIcon.get("chevron-right", 16)
 
 export type ListElement<T> = {
 	instance: T & Instance,
