@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local ReactRipple = require(pluginRoot.Packages.ReactRipple)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -25,15 +25,15 @@ local function useTransparency(initial: number)
 end
 
 local function AlignButtons(props: Props)
-	local alignCenter = assert(Lucide.GetAsset("ratio", 16))
+	local alignCenter = LucideIcon.get("ratio", 16)
 
-	local alignLeftHorizontal = assert(Lucide.GetAsset("align-horizontal-justify-start", 16))
-	local alignCenterHorizontal = assert(Lucide.GetAsset("align-horizontal-justify-center", 16))
-	local alignRightHorizontal = assert(Lucide.GetAsset("align-horizontal-justify-end", 16))
+	local alignLeftHorizontal = LucideIcon.get("align-horizontal-justify-start", 16)
+	local alignCenterHorizontal = LucideIcon.get("align-horizontal-justify-center", 16)
+	local alignRightHorizontal = LucideIcon.get("align-horizontal-justify-end", 16)
 
-	local alignTopVertical = assert(Lucide.GetAsset("align-vertical-justify-start", 16))
-	local alignCenterVertical = assert(Lucide.GetAsset("align-vertical-justify-center", 16))
-	local alignBottomVertical = assert(Lucide.GetAsset("align-vertical-justify-end", 16))
+	local alignTopVertical = LucideIcon.get("align-vertical-justify-start", 16)
+	local alignCenterVertical = LucideIcon.get("align-vertical-justify-center", 16)
+	local alignBottomVertical = LucideIcon.get("align-vertical-justify-end", 16)
 
 	local transparency, setTransparency = useTransparency(TRANSPARENCY)
 
@@ -67,7 +67,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignCenter.ImageRectSize,
 						RectOffset = alignCenter.ImageRectOffset,
 
-						Size = alignCenter.ImageRectSize,
+						Size = alignCenter.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -103,7 +103,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignRightHorizontal.ImageRectSize,
 						RectOffset = alignRightHorizontal.ImageRectOffset,
 
-						Size = alignRightHorizontal.ImageRectSize,
+						Size = alignRightHorizontal.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -124,7 +124,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignCenterHorizontal.ImageRectSize,
 						RectOffset = alignCenterHorizontal.ImageRectOffset,
 
-						Size = alignCenterHorizontal.ImageRectSize,
+						Size = alignCenterHorizontal.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -145,7 +145,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignLeftHorizontal.ImageRectSize,
 						RectOffset = alignLeftHorizontal.ImageRectOffset,
 
-						Size = alignLeftHorizontal.ImageRectSize,
+						Size = alignLeftHorizontal.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -181,7 +181,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignTopVertical.ImageRectSize,
 						RectOffset = alignTopVertical.ImageRectOffset,
 
-						Size = alignTopVertical.ImageRectSize,
+						Size = alignTopVertical.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -202,7 +202,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignCenterVertical.ImageRectSize,
 						RectOffset = alignCenterVertical.ImageRectOffset,
 
-						Size = alignCenterVertical.ImageRectSize,
+						Size = alignCenterVertical.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -223,7 +223,7 @@ local function AlignButtons(props: Props)
 						RectSize = alignBottomVertical.ImageRectSize,
 						RectOffset = alignBottomVertical.ImageRectOffset,
 
-						Size = alignBottomVertical.ImageRectSize,
+						Size = alignBottomVertical.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},

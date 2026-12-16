@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local postProcessingRoot = script:FindFirstAncestor("PostProcessing")
@@ -20,10 +20,10 @@ local UnderlineIconButton = require(script.UnderlineIconButton)
 local SCROLL_GRADIENT_INSET_HEIGHT = 22
 local MIDDLE_BAR_HEIGHT = 22
 
-local SPARKLES_ICON = assert(Lucide.GetAsset("sparkles", 16))
-local PLUS_ICON = assert(Lucide.GetAsset("plus", 16))
-local UP_ICON = assert(Lucide.GetAsset("chevron-up", 16))
-local DOWN_ICON = assert(Lucide.GetAsset("chevron-down", 16))
+local SPARKLES_ICON = LucideIcon.get("sparkles", 16)
+local PLUS_ICON = LucideIcon.get("plus", 16)
+local UP_ICON = LucideIcon.get("chevron-up", 16)
+local DOWN_ICON = LucideIcon.get("chevron-down", 16)
 
 export type Props = {
 	AnchorPoint: Vector2?,

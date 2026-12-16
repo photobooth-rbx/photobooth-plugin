@@ -3,7 +3,7 @@ local PriorityStepper = require(pluginRoot.Utilities.PriorityStepper)
 
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 local Trove = require(pluginRoot.Packages.Trove)
 
@@ -13,10 +13,10 @@ local RenderPriorities = require(appRoot.RenderPriorities)
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 
-local PLAY_ICON = assert(Lucide.GetAsset("play", 16))
-local PAUSE_ICON = assert(Lucide.GetAsset("pause", 16))
-local STEP_FORWARD_ICON = assert(Lucide.GetAsset("step-forward", 16))
-local STEP_BACKWARD_ICON = assert(Lucide.GetAsset("step-back", 16))
+local PLAY_ICON = LucideIcon.get("play", 16)
+local PAUSE_ICON = LucideIcon.get("pause", 16)
+local STEP_FORWARD_ICON = LucideIcon.get("step-forward", 16)
+local STEP_BACKWARD_ICON = LucideIcon.get("step-back", 16)
 
 export type Props = {
 	AnchorPoint: Vector2?,

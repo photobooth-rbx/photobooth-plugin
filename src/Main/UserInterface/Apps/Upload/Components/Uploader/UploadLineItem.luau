@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local ReactRipple = require(pluginRoot.Packages.ReactRipple)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -9,8 +9,8 @@ local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 local Hooks = require(uiRoot.Hooks)
 
 local OUTLINE_THICKNESS = 1
-local COPY_BUTTON_ICON = assert(Lucide.GetAsset("square-check-big", 16))
-local CANCEL_BUTTON_ICON = assert(Lucide.GetAsset("circle-x", 16))
+local COPY_BUTTON_ICON = LucideIcon.get("square-check-big", 16)
+local CANCEL_BUTTON_ICON = LucideIcon.get("circle-x", 16)
 
 type Props = {
 	AnchorPoint: Vector2,
@@ -134,7 +134,7 @@ local function CopyButton(props: { Text: string })
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.new(0, textBounds.X + 6 + COPY_BUTTON_ICON.ImageRectSize.X, 1),
+			Size = UDim2.new(0, textBounds.X + 6 + COPY_BUTTON_ICON.Size.X, 1),
 
 			[React.Event.InputBegan] = function(_, input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -160,7 +160,7 @@ local function CopyButton(props: { Text: string })
 
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(COPY_BUTTON_ICON.ImageRectSize.X, COPY_BUTTON_ICON.ImageRectSize.Y),
+			Size = UDim2.fromOffset(COPY_BUTTON_ICON.Size.X, COPY_BUTTON_ICON.Size.Y),
 
 			Image = COPY_BUTTON_ICON.Url,
 			ImageRectSize = COPY_BUTTON_ICON.ImageRectSize,
@@ -171,8 +171,8 @@ local function CopyButton(props: { Text: string })
 		TextBox = React.createElement("TextBox", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -COPY_BUTTON_ICON.ImageRectSize.X, 0, 0),
-			Size = UDim2.new(1, -COPY_BUTTON_ICON.ImageRectSize.X, 0, COPY_BUTTON_ICON.ImageRectSize.Y),
+			Position = UDim2.new(1, -COPY_BUTTON_ICON.Size.X, 0, 0),
+			Size = UDim2.new(1, -COPY_BUTTON_ICON.Size.X, 0, COPY_BUTTON_ICON.Size.Y),
 
 			Interactable = false,
 			ClearTextOnFocus = false,
@@ -345,10 +345,7 @@ local function UploadLineItem(props: Props)
 							and React.createElement(LucideIconButton, {
 								AnchorPoint = Vector2.new(1, 0),
 								Position = UDim2.fromScale(1, 0),
-								Size = UDim2.fromOffset(
-									CANCEL_BUTTON_ICON.ImageRectSize.X,
-									CANCEL_BUTTON_ICON.ImageRectSize.Y
-								),
+								Size = UDim2.fromOffset(CANCEL_BUTTON_ICON.Size.X, CANCEL_BUTTON_ICON.Size.Y),
 
 								Icon = CANCEL_BUTTON_ICON,
 								GetImageColor = function(modifier)

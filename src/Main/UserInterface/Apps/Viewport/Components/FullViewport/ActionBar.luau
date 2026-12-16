@@ -1,16 +1,16 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local BaseButton = require(uiRoot.Components.BaseButton)
 local Hooks = require(uiRoot.Hooks)
 
-local MOVE_ICON = assert(Lucide.GetAsset("move", 16))
-local CAMERA_ICON = assert(Lucide.GetAsset("camera", 16))
-local MINIMIZE_ICON = assert(Lucide.GetAsset("minimize", 16))
-local CIRCLE_CHECK_ICON = assert(Lucide.GetAsset("circle-check", 16))
+local MOVE_ICON = LucideIcon.get("move", 16)
+local CAMERA_ICON = LucideIcon.get("camera", 16)
+local MINIMIZE_ICON = LucideIcon.get("minimize", 16)
+local CIRCLE_CHECK_ICON = LucideIcon.get("circle-check", 16)
 
 export type Props = {
 	ViewportRect: Rect,
@@ -86,7 +86,7 @@ local function ActionBar(props: Props)
 					ImageRectSize = MOVE_ICON.ImageRectSize,
 					ImageRectOffset = MOVE_ICON.ImageRectOffset,
 
-					Size = UDim2.fromOffset(MOVE_ICON.ImageRectSize.X, MOVE_ICON.ImageRectSize.Y),
+					Size = UDim2.fromOffset(MOVE_ICON.Size.X, MOVE_ICON.Size.Y),
 					BackgroundTransparency = 1,
 					ImageColor3 = Color3.fromRGB(102, 102, 102),
 					LayoutOrder = 1,
@@ -130,7 +130,7 @@ local function ActionBar(props: Props)
 						RectSize = MINIMIZE_ICON.ImageRectSize,
 						RectOffset = MINIMIZE_ICON.ImageRectOffset,
 
-						Size = MINIMIZE_ICON.ImageRectSize,
+						Size = MINIMIZE_ICON.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -154,7 +154,7 @@ local function ActionBar(props: Props)
 						RectSize = captureIcon.ImageRectSize,
 						RectOffset = captureIcon.ImageRectOffset,
 
-						Size = captureIcon.ImageRectSize,
+						Size = captureIcon.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						Color = Color3.new(1, 1, 1),
 					},

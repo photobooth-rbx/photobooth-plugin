@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 local Constants = require(pluginRoot.Constants)
 
@@ -9,12 +9,12 @@ local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 
 local useImageControls = require(script.Parent.ImageInterface.useImageControls)
 
-local IMPORT_ICON = assert(Lucide.GetAsset("image-up", 16))
-local RIGHT_ICON = assert(Lucide.GetAsset("chevron-right", 16))
-local LEFT_ICON = assert(Lucide.GetAsset("chevron-left", 16))
-local ZOOM_IN_ICON = assert(Lucide.GetAsset("zoom-in", 16))
-local ZOOM_OUT_ICON = assert(Lucide.GetAsset("zoom-out", 16))
-local RESET_ZOOM_ICON = assert(Lucide.GetAsset("maximize", 16))
+local IMPORT_ICON = LucideIcon.get("image-up", 16)
+local RIGHT_ICON = LucideIcon.get("chevron-right", 16)
+local LEFT_ICON = LucideIcon.get("chevron-left", 16)
+local ZOOM_IN_ICON = LucideIcon.get("zoom-in", 16)
+local ZOOM_OUT_ICON = LucideIcon.get("zoom-out", 16)
+local RESET_ZOOM_ICON = LucideIcon.get("maximize", 16)
 
 local CONTROLS_ENABLED = Constants.GalleryImageControlsEnabled
 local BUTTON_ZOOM_STEP = 1.25
@@ -81,7 +81,7 @@ local function ActionBar(props: Props)
 			LeftButton = React.createElement(LucideIconButton, {
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 0, 0.5, 0),
-				Size = UDim2.fromOffset(LEFT_ICON.ImageRectSize.X, LEFT_ICON.ImageRectSize.Y),
+				Size = UDim2.fromOffset(LEFT_ICON.Size.X, LEFT_ICON.Size.Y),
 				Disabled = props.Disabled or props.SelectedCount == 0,
 				Icon = LEFT_ICON,
 
@@ -113,7 +113,7 @@ local function ActionBar(props: Props)
 			RightButton = React.createElement(LucideIconButton, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(RIGHT_ICON.ImageRectSize.X, RIGHT_ICON.ImageRectSize.Y),
+				Size = UDim2.fromOffset(RIGHT_ICON.Size.X, RIGHT_ICON.Size.Y),
 				Disabled = props.Disabled or props.SelectedCount == 0,
 				Icon = RIGHT_ICON,
 
@@ -144,7 +144,7 @@ local function ActionBar(props: Props)
 					LayoutOrder = 1,
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.new(0, 0, 0.5, 0),
-					Size = UDim2.fromOffset(ZOOM_OUT_ICON.ImageRectSize.X, ZOOM_OUT_ICON.ImageRectSize.Y),
+					Size = UDim2.fromOffset(ZOOM_OUT_ICON.Size.X, ZOOM_OUT_ICON.Size.Y),
 					Disabled = props.Disabled,
 					Icon = ZOOM_OUT_ICON,
 
@@ -179,7 +179,7 @@ local function ActionBar(props: Props)
 					LayoutOrder = 3,
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.new(0, 0, 0.5, 0),
-					Size = UDim2.fromOffset(ZOOM_IN_ICON.ImageRectSize.X, ZOOM_IN_ICON.ImageRectSize.Y),
+					Size = UDim2.fromOffset(ZOOM_IN_ICON.Size.X, ZOOM_IN_ICON.Size.Y),
 					Disabled = props.Disabled,
 					Icon = ZOOM_IN_ICON,
 
@@ -198,7 +198,7 @@ local function ActionBar(props: Props)
 					LayoutOrder = 4,
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.new(0, 0, 0.5, 0),
-					Size = UDim2.fromOffset(RESET_ZOOM_ICON.ImageRectSize.X, RESET_ZOOM_ICON.ImageRectSize.Y),
+					Size = UDim2.fromOffset(RESET_ZOOM_ICON.Size.X, RESET_ZOOM_ICON.Size.Y),
 					Disabled = props.Disabled,
 					Icon = RESET_ZOOM_ICON,
 

@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local ICON_SIZE = 16
@@ -10,7 +10,7 @@ export type Props = {
 	Position: UDim2?,
 	Size: UDim2?,
 
-	Icon: typeof(assert(Lucide.GetAsset("", 16))),
+	Icon: LucideIcon.Icon,
 	Text: string,
 	OnActivated: (() -> ())?,
 

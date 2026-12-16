@@ -1,15 +1,15 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local BaseButton = require(uiRoot.Components.BaseButton)
 local Hooks = require(uiRoot.Hooks)
 
-local CAMERA_ICON = assert(Lucide.GetAsset("camera", 16))
-local MAXIMIZE_ICON = assert(Lucide.GetAsset("maximize", 16))
-local CIRCLE_CHECK_ICON = assert(Lucide.GetAsset("circle-check", 16))
+local CAMERA_ICON = LucideIcon.get("camera", 16)
+local MAXIMIZE_ICON = LucideIcon.get("maximize", 16)
+local CIRCLE_CHECK_ICON = LucideIcon.get("circle-check", 16)
 
 type Props = {
 	AnchorPoint: Vector2,
@@ -262,7 +262,7 @@ local function ActionBar(props: Props)
 						RectSize = MAXIMIZE_ICON.ImageRectSize,
 						RectOffset = MAXIMIZE_ICON.ImageRectOffset,
 
-						Size = MAXIMIZE_ICON.ImageRectSize,
+						Size = MAXIMIZE_ICON.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						UseThemeColor = true,
 					},
@@ -281,7 +281,7 @@ local function ActionBar(props: Props)
 						RectSize = captureIcon.ImageRectSize,
 						RectOffset = captureIcon.ImageRectOffset,
 
-						Size = captureIcon.ImageRectSize,
+						Size = captureIcon.Size,
 						Transparency = if props.Disabled then 0.7 else 0,
 						Color = Color3.new(1, 1, 1),
 					},

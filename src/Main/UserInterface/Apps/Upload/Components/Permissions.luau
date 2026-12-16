@@ -1,12 +1,12 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local Hooks = require(uiRoot.Hooks)
 
-local ICON = assert(Lucide.GetAsset("ban", 48))
+local ICON = LucideIcon.get("ban", 48)
 
 local function usePermissions()
 	local hasCreateAssetPermission = Hooks.useHasCreateAssetPermission()
@@ -41,7 +41,7 @@ local function Permissions(_props: {})
 
 		Icon = React.createElement("ImageLabel", {
 			LayoutOrder = 0,
-			Size = UDim2.fromOffset(ICON.ImageRectSize.X, ICON.ImageRectSize.Y),
+			Size = UDim2.fromOffset(ICON.Size.X, ICON.Size.Y),
 			BackgroundTransparency = 1,
 			Image = ICON.Url,
 			ImageColor3 = theme:GetColor(Enum.StudioStyleGuideColor.MainText),

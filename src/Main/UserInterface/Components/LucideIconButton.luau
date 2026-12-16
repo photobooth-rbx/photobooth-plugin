@@ -1,6 +1,6 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 export type Props = {
@@ -9,7 +9,7 @@ export type Props = {
 	Size: UDim2?,
 
 	IconSize: UDim2?,
-	Icon: typeof(assert(Lucide.GetAsset("", 16))),
+	Icon: LucideIcon.Icon,
 
 	OnActivated: () -> ()?,
 	OnMouseButton1Down: () -> ()?,
@@ -89,7 +89,7 @@ local function LucideIconButton(props: Props)
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
-			Size = props.IconSize or UDim2.fromOffset(props.Icon.ImageRectSize.X, props.Icon.ImageRectSize.Y),
+			Size = props.IconSize or UDim2.fromOffset(props.Icon.Size.X, props.Icon.Size.Y),
 			Image = props.Icon.Url,
 			ImageRectSize = props.Icon.ImageRectSize,
 			ImageRectOffset = props.Icon.ImageRectOffset,

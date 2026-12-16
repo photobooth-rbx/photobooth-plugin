@@ -2,7 +2,7 @@ local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local ReactRipple = require(pluginRoot.Packages.ReactRipple)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local Photo = require(pluginRoot.Main.Photo)
@@ -21,11 +21,11 @@ local ImageViewer = require(script.ImageViewer)
 
 local ACTION_BAR_HEIGHT = 38
 
-local IMAGE_ICON = assert(Lucide.GetAsset("image", 16))
-local IMAGES_ICON = assert(Lucide.GetAsset("images", 16))
-local RIGHT_ICON = assert(Lucide.GetAsset("chevron-right", 16))
-local LEFT_ICON = assert(Lucide.GetAsset("chevron-left", 16))
-local FOCUS_ICON = assert(Lucide.GetAsset("eye-off", 48))
+local IMAGE_ICON = LucideIcon.get("image", 16)
+local IMAGES_ICON = LucideIcon.get("images", 16)
+local RIGHT_ICON = LucideIcon.get("chevron-right", 16)
+local LEFT_ICON = LucideIcon.get("chevron-left", 16)
+local FOCUS_ICON = LucideIcon.get("eye-off", 48)
 
 export type Props = {
 	Disabled: boolean?,
@@ -250,7 +250,7 @@ local function Widget(props: Props)
 					LeftButton = React.createElement(LucideIconButton, {
 						AnchorPoint = Vector2.new(0, 0.5),
 						Position = UDim2.new(0, 0, 0.5, 0),
-						Size = UDim2.fromOffset(LEFT_ICON.ImageRectSize.X, LEFT_ICON.ImageRectSize.Y),
+						Size = UDim2.fromOffset(LEFT_ICON.Size.X, LEFT_ICON.Size.Y),
 						Disabled = props.Disabled,
 						Icon = LEFT_ICON,
 						GetImageColor = function(modifier)
@@ -282,7 +282,7 @@ local function Widget(props: Props)
 					RightButton = React.createElement(LucideIconButton, {
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, 0, 0.5, 0),
-						Size = UDim2.fromOffset(RIGHT_ICON.ImageRectSize.X, RIGHT_ICON.ImageRectSize.Y),
+						Size = UDim2.fromOffset(RIGHT_ICON.Size.X, RIGHT_ICON.Size.Y),
 						Disabled = props.Disabled,
 						Icon = RIGHT_ICON,
 						GetImageColor = function(modifier)
@@ -336,7 +336,7 @@ local function Widget(props: Props)
 								Image = IMAGE_ICON.Url,
 								RectSize = IMAGE_ICON.ImageRectSize,
 								RectOffset = IMAGE_ICON.ImageRectOffset,
-								Size = Vector2.new(IMAGE_ICON.ImageRectSize.X, IMAGE_ICON.ImageRectSize.Y),
+								Size = IMAGE_ICON.Size,
 								UseThemeColor = true,
 							},
 
@@ -368,7 +368,7 @@ local function Widget(props: Props)
 								Image = IMAGES_ICON.Url,
 								RectSize = IMAGES_ICON.ImageRectSize,
 								RectOffset = IMAGES_ICON.ImageRectOffset,
-								Size = Vector2.new(IMAGES_ICON.ImageRectSize.X, IMAGES_ICON.ImageRectSize.Y),
+								Size = IMAGES_ICON.Size,
 								UseThemeColor = true,
 							},
 
@@ -458,7 +458,7 @@ local function Widget(props: Props)
 					LayoutOrder = 1,
 				}),
 				Icon = React.createElement("ImageLabel", {
-					Size = UDim2.fromOffset(FOCUS_ICON.ImageRectSize.X, FOCUS_ICON.ImageRectSize.Y),
+					Size = UDim2.fromOffset(FOCUS_ICON.Size.X, FOCUS_ICON.Size.Y),
 					BackgroundTransparency = 1,
 					Image = FOCUS_ICON.Url,
 					ImageColor3 = theme:GetColor(Enum.StudioStyleGuideColor.MainText),

@@ -1,19 +1,19 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 
-local EYE_ICON = assert(Lucide.GetAsset("eye", 16))
-local EYE_OFF_ICON = assert(Lucide.GetAsset("eye-off", 16))
+local EYE_ICON = LucideIcon.get("eye", 16)
+local EYE_OFF_ICON = LucideIcon.get("eye-off", 16)
 
-local ARROW_RIGHT = assert(Lucide.GetAsset("chevron-right", 16))
-local ARROW_DOWN = assert(Lucide.GetAsset("chevron-down", 16))
+local ARROW_RIGHT = LucideIcon.get("chevron-right", 16)
+local ARROW_DOWN = LucideIcon.get("chevron-down", 16)
 
-local TRASH_ICON = assert(Lucide.GetAsset("trash", 16))
-local IMAGE_ICON = assert(Lucide.GetAsset("file-image", 24))
+local TRASH_ICON = LucideIcon.get("trash", 16)
+local IMAGE_ICON = LucideIcon.get("file-image", 24)
 
 -- One image in the layer's flattened preview, with its display-time tint/transparency
 -- already folded in. Structurally a Controller.RenderLayer; offset is ignored at thumbnail
@@ -69,7 +69,7 @@ local function Layer(props: Props)
 		end
 	else
 		thumbnailChildren.Icon = React.createElement("ImageLabel", {
-			Size = UDim2.fromOffset(IMAGE_ICON.ImageRectSize.X, IMAGE_ICON.ImageRectSize.Y),
+			Size = UDim2.fromOffset(IMAGE_ICON.Size.X, IMAGE_ICON.Size.Y),
 			Position = UDim2.fromScale(0.5, 0.5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,

@@ -1,15 +1,15 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local LucideIconButton = require(uiRoot.Components.LucideIconButton)
 
-local EYE_ICON = assert(Lucide.GetAsset("eye", 16))
-local EYE_OFF_ICON = assert(Lucide.GetAsset("eye-off", 16))
+local EYE_ICON = LucideIcon.get("eye", 16)
+local EYE_OFF_ICON = LucideIcon.get("eye-off", 16)
 
-local TRASH_ICON = assert(Lucide.GetAsset("trash", 16))
+local TRASH_ICON = LucideIcon.get("trash", 16)
 
 export type Props = {
 	Title: string,

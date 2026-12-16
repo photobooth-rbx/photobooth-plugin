@@ -1,7 +1,7 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local StudioProperties = require(pluginRoot.Packages.StudioProperties)
-local Lucide = require(pluginRoot.Packages.Lucide)
+local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local postProcessingRoot = script:FindFirstAncestor("PostProcessing")
@@ -15,10 +15,10 @@ local ConfirmDialog = require(script.ConfirmDialog)
 
 local SCROLL_GRADIENT_INSET_HEIGHT = 22
 local ADD_EFFECT_BUTTON_HEIGHT = 32
-local SAVE_ICON = assert(Lucide.GetAsset("save", 16))
-local TRASH_ICON = assert(Lucide.GetAsset("trash", 16))
-local DEFAULT_PRESET_ICON = assert(Lucide.GetAsset("folder", 16))
-local USER_PRESET_ICON = assert(Lucide.GetAsset("notebook-pen", 16))
+local SAVE_ICON = LucideIcon.get("save", 16)
+local TRASH_ICON = LucideIcon.get("trash", 16)
+local DEFAULT_PRESET_ICON = LucideIcon.get("folder", 16)
+local USER_PRESET_ICON = LucideIcon.get("notebook-pen", 16)
 
 export type Props = {
 	AnchorPoint: Vector2?,
@@ -261,7 +261,7 @@ local function PresetsList(props: Props)
 						Image = SAVE_ICON.Url,
 						RectSize = SAVE_ICON.ImageRectSize,
 						RectOffset = SAVE_ICON.ImageRectOffset,
-						Size = Vector2.new(SAVE_ICON.ImageRectSize.X, SAVE_ICON.ImageRectSize.Y),
+						Size = SAVE_ICON.Size,
 						UseThemeColor = true,
 					},
 
