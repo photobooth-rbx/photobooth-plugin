@@ -3,6 +3,7 @@ local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local React = require(pluginRoot.Packages.React)
 
 local RenderRect = require(pluginRoot.Main.Bindings.Interface.Helpers.RenderRect)
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Constants = require(pluginRoot.Constants)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -51,9 +52,6 @@ local ALIGN_BUTTONS_WIDTH = 116
 
 local MIN_CAPTURE_HEIGHT = math.max(GRABBERS.Length * 3, ALIGN_BUTTONS_HEIGHT)
 local MIN_CAPTURE_WIDTH = math.max(MIN_CAPTURE_HEIGHT, ACTION_BAR.Width, ALIGN_BUTTONS_WIDTH)
-
-local MAX_CAPTURE_HEIGHT = Constants.MaxCaptureRectSize.Y
-local MAX_CAPTURE_WIDTH = Constants.MaxCaptureRectSize.X
 
 export type DesiredCrop = {
 	centerScale: Vector2,
@@ -107,8 +105,12 @@ local function clampRect(
 		boundMaxY = boundMinY
 	end
 
-	local maxWidth = math.min(MAX_CAPTURE_WIDTH * scaleOS.X, boundMaxX - boundMinX)
-	local maxHeight = math.min(MAX_CAPTURE_HEIGHT * scaleOS.Y, boundMaxY - boundMinY)
+	local maxCaptureSize = if StudioMode.isClientPlayMode()
+		then Constants.MaxClientCaptureRectSize
+		else Constants.MaxEditModeCaptureRectSize
+
+	local maxWidth = math.min(maxCaptureSize.X * scaleOS.X, boundMaxX - boundMinX)
+	local maxHeight = math.min(maxCaptureSize.Y * scaleOS.Y, boundMaxY - boundMinY)
 
 	local minWidth = 0
 	local minHeight = 0

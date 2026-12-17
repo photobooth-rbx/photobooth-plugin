@@ -6,6 +6,7 @@ local StudioCaptureService = game:GetService("StudioCaptureService")
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local Future = require(pluginRoot.Packages.Future)
 local Constants = require(pluginRoot.Constants)
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local StateManager = require(pluginRoot.Main.StateManager)
 
 local OS_MISMATCH = "OS Scale mismatch. You may need to go into photobooth settings and refresh the OS scale value."
@@ -72,7 +73,11 @@ local function screenshot(rect: Rect?, skipScaleValidation: boolean?)
 	local studioCaptureServiceSuccess = false
 	if useStudioCaptureService then
 		local captureSize = if rect then rect.Max - rect.Min else getViewportSize()
-		if not (captureSize.X > Constants.MaxCaptureRectSize.X or captureSize.Y > Constants.MaxCaptureRectSize.Y) then
+		local createLimit = if StudioMode.isClientPlayMode()
+			then Constants.MaxClientCaptureRectSize
+			else Constants.MaxEditModeCaptureRectSize
+
+		if not (captureSize.X > createLimit.X or captureSize.Y > createLimit.Y) then
 			local capture = getStudioCaptureAsync(rect)
 			editImage = getEditImageFromStudioCapture(capture)
 			viewportCaptureSize = capture.OriginalSize + capture.Position
@@ -119,7 +124,7 @@ end
 
 function Screenshot.isCapturingEnabled()
 	local isStudioEditMode = RunService:IsStudio() and RunService:IsEdit()
-	local isClientCapturingEnabled = RunService:IsStudio() and RunService:IsClient() and isStudioCaptureServiceEnabled()
+	local isClientCapturingEnabled = StudioMode.isClientPlayMode() and isStudioCaptureServiceEnabled()
 	return isStudioEditMode or isClientCapturingEnabled
 end
 
@@ -166,8 +171,11 @@ function Screenshot.rect(rect: Rect, isFullscreen: boolean?, skipScaleValidation
 		return screenshot(nil, skipScaleValidation)
 	else
 		assert(
-			not (rect.Width > Constants.MaxCaptureRectSize.X or rect.Height > Constants.MaxCaptureRectSize.Y),
-			`Capture target is larger than {Constants.MaxCaptureRectSize.X} x {Constants.MaxCaptureRectSize.Y}.`
+			not (
+					rect.Width > Constants.MaxEditModeCaptureRectSize.X
+					or rect.Height > Constants.MaxEditModeCaptureRectSize.Y
+				),
+			`Capture target is larger than {Constants.MaxEditModeCaptureRectSize.X} x {Constants.MaxEditModeCaptureRectSize.Y}.`
 		)
 
 		return screenshot(rect, skipScaleValidation)
