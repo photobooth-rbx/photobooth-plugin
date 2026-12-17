@@ -64,7 +64,7 @@ local function ScaleOSComponent(props: { Disabled: boolean?, LayoutOrder: number
 				if not props.Disabled and not isRefreshing then
 					setIsRefreshing(true)
 					updateTemporaryState(function(state)
-						state.scaleOS = Screenshot.calculateScaleOS()
+						state.scaleOS = Screenshot.calculateScaleOSAsync()
 						return state
 					end)
 					setIsRefreshing(false)

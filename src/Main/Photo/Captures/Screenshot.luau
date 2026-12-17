@@ -1,5 +1,7 @@
-local AssetService = game:GetService("AssetService") :: AssetService
-local CaptureService = game:GetService("CaptureService") :: CaptureService
+local RunService = game:GetService("RunService")
+local AssetService = game:GetService("AssetService")
+local CaptureService = game:GetService("CaptureService")
+local StudioCaptureService = game:GetService("StudioCaptureService")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local Future = require(pluginRoot.Packages.Future)
@@ -12,7 +14,44 @@ local Screenshot = {}
 
 -- Private
 
-local function captureEditableImage()
+local function getViewportSize()
+	return workspace.CurrentCamera.ViewportSize :: Vector2
+end
+
+local function isStudioCaptureServiceEnabled()
+	local success, result = pcall(function()
+		return not not settings():GetFFlag("ImageScreenCaptureEnabled4")
+	end)
+	return success and result
+end
+
+local function getStudioCaptureAsync(rect: Rect?)
+	local capture = StudioCaptureService:CaptureScreenshot({
+		Position = if rect then rect.Min else nil,
+		CaptureSize = if rect then rect.Max - rect.Min else nil,
+		Format = Enum.StudioCaptureScreenshotFormat.RGBA8,
+		ResampleMode = Enum.ResamplerMode.Pixelated,
+		UICaptureMode = Enum.UICaptureMode.All,
+	})
+
+	while capture.BufferStatus ~= Enum.StudioCaptureBufferStatus.Ready do
+		capture:GetPropertyChangedSignal("BufferStatus"):Wait()
+	end
+
+	return capture
+end
+
+local function getEditImageFromStudioCapture(capture: StudioScreenshotCapture)
+	local editImage = AssetService:CreateEditableImage({
+		Size = capture.Resolution,
+	})
+
+	editImage:WritePixelsBuffer(Vector2.zero, capture.Resolution, capture:GetBuffer())
+	capture:Destroy()
+	return editImage
+end
+
+local function takeCaptureServiceEditImageAsync()
 	local contentUriFuture = Future.new() :: Future.Future<string>
 	CaptureService:CaptureScreenshot(function(contentUri: string)
 		-- this is a significant bottleneck for speed
@@ -27,18 +66,36 @@ local function captureEditableImage()
 end
 
 local function screenshot(rect: Rect?, skipScaleValidation: boolean?)
-	local editImage = captureEditableImage()
+	local useStudioCaptureService = isStudioCaptureServiceEnabled()
+
+	local editImage, viewportCaptureSize
+	local studioCaptureServiceSuccess = false
+	if useStudioCaptureService then
+		local captureSize = if rect then rect.Max - rect.Min else getViewportSize()
+		if not (captureSize.X > Constants.MaxCaptureRectSize.X or captureSize.Y > Constants.MaxCaptureRectSize.Y) then
+			local capture = getStudioCaptureAsync(rect)
+			editImage = getEditImageFromStudioCapture(capture)
+			viewportCaptureSize = capture.OriginalSize + capture.Position
+			studioCaptureServiceSuccess = true
+		end
+	end
+
+	if not studioCaptureServiceSuccess then
+		useStudioCaptureService = false
+		editImage = takeCaptureServiceEditImageAsync()
+		viewportCaptureSize = editImage.Size
+	end
 
 	local result
 	local success, err: string? = pcall(function()
-		local viewportSize = workspace.CurrentCamera.ViewportSize :: Vector2
-		local scale = editImage.Size / viewportSize
+		local viewportSize = getViewportSize()
+		local scale = viewportCaptureSize / viewportSize
 
 		if not skipScaleValidation and scale ~= StateManager.temporary:get().scaleOS then
 			error("WARN: " .. OS_MISMATCH, 0)
 		end
 
-		if rect then
+		if not useStudioCaptureService and rect then
 			local rectSize = rect.Max - rect.Min
 			local croppedBuffer = editImage:ReadPixelsBuffer(rect.Min, rectSize)
 			local cropped = AssetService:CreateEditableImage({ Size = rectSize })
@@ -60,12 +117,27 @@ end
 
 -- Public
 
-function Screenshot.calculateScaleOS()
-	local editImage = captureEditableImage()
-	local viewportSize = workspace.CurrentCamera.ViewportSize :: Vector2
-	local scale = editImage.Size / viewportSize
-	editImage:Destroy()
-	return scale
+function Screenshot.isCapturingEnabled()
+	local isStudioEditMode = RunService:IsStudio() and RunService:IsEdit()
+	local isClientCapturingEnabled = RunService:IsStudio() and RunService:IsClient() and isStudioCaptureServiceEnabled()
+	return isStudioEditMode or isClientCapturingEnabled
+end
+
+function Screenshot.calculateScaleOSAsync()
+	local scaleOS: Vector2
+	local viewportSize = getViewportSize()
+
+	if isStudioCaptureServiceEnabled() then
+		local capture = getStudioCaptureAsync()
+		scaleOS = capture.OriginalSize / viewportSize
+		capture:Destroy()
+	else
+		local editImage = takeCaptureServiceEditImageAsync()
+		scaleOS = editImage.Size / viewportSize
+		editImage:Destroy()
+	end
+
+	return scaleOS
 end
 
 function Screenshot.isUnitScaleOS(scaleOS: Vector2)
@@ -74,7 +146,7 @@ end
 
 function Screenshot.isFullscreenRect(rect: Rect)
 	local scaleOS = StateManager.temporary:get().scaleOS
-	local viewportSize = workspace.CurrentCamera.ViewportSize :: Vector2
+	local viewportSize = getViewportSize()
 
 	-- stylua: ignore
 	local scaledViewportSize = Vector2.new(

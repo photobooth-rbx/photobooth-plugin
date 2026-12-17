@@ -1,6 +1,7 @@
 local RunService = game:GetService("RunService")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
+local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
 local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Constants = require(pluginRoot.Constants)
 
@@ -27,11 +28,10 @@ local function waitForViewportSettled(minTime: number)
 end
 
 local function updateScaleOS()
-	local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
 	local SceneControl = require(pluginRoot.Main.Photo.SceneControl)
 
 	local _isEmulator, undoEmulator = SceneControl.emulatorEnforcement()
-	local scale = Screenshot.calculateScaleOS()
+	local scale = Screenshot.calculateScaleOSAsync()
 	undoEmulator()
 
 	StateManager.temporary:update()(function(state)
@@ -79,7 +79,7 @@ end
 -- Public
 
 function Plugin.build(plugin: Plugin)
-	if not (RunService:IsStudio() and RunService:IsEdit()) then
+	if not Screenshot.isCapturingEnabled() then
 		return
 	end
 
