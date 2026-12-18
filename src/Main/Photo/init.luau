@@ -171,18 +171,27 @@ function Photo.export(imgs: { DeferredCaptures.CaptureResult }, parent: Instance
 
 	for i, img in imgs do
 		local name = `{DateTime.now():ToIsoDate()}_{i}`
-		local meshPart = Photo.getQuadMeshPart()
-		meshPart.Name = name
+		local part: BasePart
 
 		if DeferredCaptures.isPending(img) then
-			DeferredCaptures.trackPlaceholder(img :: DeferredCaptures.PendingCapture, meshPart)
+			part = Instance.new("Part")
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanTouch = false
+			part.Size = Vector3.new(1, 1, 0)
+			part.Archivable = false
+			part.Name = name
+			DeferredCaptures.trackPlaceholder(img :: DeferredCaptures.PendingCapture, part)
 		else
+			local meshPart = Photo.getQuadMeshPart()
+			meshPart.Name = name
 			meshPart.TextureContent = Content.fromObject(img :: EditableImage)
+			part = meshPart
 		end
 
-		meshPart.Parent = parent
+		part.Parent = parent
 
-		table.insert(results, meshPart)
+		table.insert(results, part)
 	end
 	return results
 end
