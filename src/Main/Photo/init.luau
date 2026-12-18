@@ -13,6 +13,7 @@ local SceneControl = require(script.SceneControl)
 local Blackout = require(script.Tools.Blackout)
 local Captures = require(script.Captures)
 local Screenshot = require(script.Captures.Screenshot)
+local DeferredCaptures = require(script.DeferredCaptures)
 
 local Photo = {}
 
@@ -91,7 +92,7 @@ function Photo.captureUI(options: Types.CaptureUIOptions)
 
 	local processor = Captures.UserInterface.Processors[options.type]
 
-	local results: { EditableImage }
+	local results: { DeferredCaptures.CaptureResult }
 	local trove = createIsCapturingTrove()
 	local success, err = SceneControl.freeze(false, function()
 		if options.delay and options.delay > 0 then
@@ -136,7 +137,7 @@ function Photo.captureViewport(options: Types.CaptureViewportOptions)
 		Blackout.setDisabled("capturing", false)
 	end)
 
-	local results: { EditableImage }
+	local results: { DeferredCaptures.CaptureResult }
 	local isFullscreen = Screenshot.isFullscreenRect(options.rect)
 	local success, err = SceneControl.freeze(true, function()
 		results = processor(options, isFullscreen, trove)
@@ -165,14 +166,20 @@ function Photo.getQuadMeshPart()
 	return copy
 end
 
-function Photo.export(imgs: { EditableImage }, parent: Instance?)
+function Photo.export(imgs: { DeferredCaptures.CaptureResult }, parent: Instance?)
 	local results = {}
 
 	for i, img in imgs do
 		local name = `{DateTime.now():ToIsoDate()}_{i}`
 		local meshPart = Photo.getQuadMeshPart()
 		meshPart.Name = name
-		meshPart.TextureContent = Content.fromObject(img)
+
+		if DeferredCaptures.isPending(img) then
+			DeferredCaptures.trackPlaceholder(img :: DeferredCaptures.PendingCapture, meshPart)
+		else
+			meshPart.TextureContent = Content.fromObject(img :: EditableImage)
+		end
+
 		meshPart.Parent = parent
 
 		table.insert(results, meshPart)

@@ -93,10 +93,19 @@ local function startDeferredCaptures(plugin: Plugin)
 			return state
 		end)
 	else
-		DeferredCaptures.startEdit(plugin, function(images)
+		DeferredCaptures.startEdit(plugin, function(flushed)
 			local Photo = require(pluginRoot.Main.Photo)
-			local exported = Photo.export(images, StarterGui)
-			SelectionService:Set(exported :: { Instance })
+
+			local exported = {}
+			for _, capture in flushed do
+				local meshPart = Photo.export({ capture.image }, capture.parent or StarterGui)[1]
+				if capture.name then
+					meshPart.Name = capture.name
+				end
+				table.insert(exported, meshPart)
+			end
+
+			SelectionService:Set(exported)
 		end)
 	end
 

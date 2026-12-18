@@ -120,14 +120,13 @@ end
 
 validate()
 
-local expect = Photobooth.reversible(function()
+local success, err = pcall(function()
 	local results = capture()
 	results.Name = DateTime.now():ToIsoDate()
 	results.Archivable = false
 	results.Parent = StarterGui
 end)
 
-local success, err = expect()
 if not success then
 	warn(err)
 end

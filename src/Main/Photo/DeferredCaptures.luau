@@ -27,7 +27,31 @@ type PlayRecord = {
 	ended: boolean,
 }
 
-type Queue = { Recipe.SerializedRecipe }
+type QueueEntry = {
+	id: string,
+	recipe: Recipe.SerializedRecipe,
+	name: string?,
+	path: { string }?,
+}
+
+type Queue = { QueueEntry }
+
+type Placement = {
+	name: string,
+	path: { string }?,
+}
+
+export type PendingCapture = {
+	deferredCaptureId: string,
+}
+
+export type CaptureResult = EditableImage | PendingCapture
+
+export type FlushedCapture = {
+	image: EditableImage,
+	name: string?,
+	parent: Instance?,
+}
 
 local DeferredCaptures = {}
 
@@ -35,6 +59,11 @@ local activePlugin: Plugin? = nil
 local activeEditSessionId: string? = nil
 local activeClientId: string? = nil
 local sessionScaleOS: Vector2? = nil
+
+local placeholders: { [string]: Instance } = {}
+local placements: { [string]: Placement } = {}
+local isPlacementWriteScheduled = false
+local hasAnnouncedDeferral = false
 
 -- Private
 
@@ -142,17 +171,48 @@ local function processRecipe(serialized: Recipe.SerializedRecipe)
 	return result
 end
 
-local function flushClient(clientId: string, onFlush: ({ EditableImage }) -> ())
+local function resolveParent(path: { string }?): Instance?
+	if not path or #path == 0 then
+		return nil
+	end
+
+	local success, parent = pcall(function(): Instance?
+		local current = game:FindService(path[1])
+		if not current then
+			return nil
+		end
+
+		for i = 2, #path do
+			local child = current:FindFirstChild(path[i])
+			if not child then
+				child = Instance.new("Folder")
+				child.Name = path[i]
+				child.Parent = current
+			end
+			current = child
+		end
+
+		return current
+	end)
+
+	return if success then parent else nil
+end
+
+local function flushClient(clientId: string, onFlush: ({ FlushedCapture }) -> ())
 	local queueKey = getQueueKey(clientId)
 	local queue = readQueue(clientId)
-	local images = {}
+	local flushed: { FlushedCapture } = {}
 
 	while #queue > 0 do
-		local serialized = table.remove(queue, 1) :: Recipe.SerializedRecipe
-		local success, result = pcall(processRecipe, serialized)
+		local entry = table.remove(queue, 1) :: QueueEntry
+		local success, result = pcall(processRecipe, entry.recipe)
 
 		if success then
-			table.insert(images, result)
+			table.insert(flushed, {
+				image = result,
+				name = entry.name,
+				parent = resolveParent(entry.path),
+			})
 		else
 			warn(`Photobooth: Failed to process a capture from the playtest. {formatError(result)}`)
 		end
@@ -160,8 +220,64 @@ local function flushClient(clientId: string, onFlush: ({ EditableImage }) -> ())
 		setSetting(queueKey, if #queue > 0 then queue else nil)
 	end
 
-	if #images > 0 then
-		onFlush(images)
+	if #flushed > 0 then
+		onFlush(flushed)
+	end
+end
+
+local function getPlacement(instance: Instance): Placement
+	local path = {}
+	local current = instance.Parent
+
+	while current and current.Parent ~= game do
+		table.insert(path, 1, current.Name)
+		current = current.Parent
+	end
+
+	if current then
+		table.insert(path, 1, current.ClassName)
+	end
+
+	return {
+		name = instance.Name,
+		path = if current then path else nil,
+	}
+end
+
+local function writePlacements(clientId: string)
+	local queue = readQueue(clientId)
+	for _, entry in queue do
+		local placement = placements[entry.id]
+		if placement then
+			entry.name = placement.name
+			entry.path = placement.path
+		end
+	end
+	setSetting(getQueueKey(clientId), queue)
+end
+
+local function refreshPlacement(id: string)
+	local placeholder = placeholders[id]
+	if not placeholder then
+		return
+	end
+
+	local placement = getPlacement(placeholder)
+	local previous = placements[id]
+	if not placement.path and previous then
+		placement.path = previous.path
+	end
+	placements[id] = placement
+
+	local clientId = activeClientId
+	if clientId and not isPlacementWriteScheduled then
+		isPlacementWriteScheduled = true
+		task.defer(function()
+			isPlacementWriteScheduled = false
+			if activeClientId == clientId then
+				writePlacements(clientId)
+			end
+		end)
 	end
 end
 
@@ -177,7 +293,7 @@ end
 
 -- Public
 
-function DeferredCaptures.startEdit(plugin: Plugin, onFlush: ({ EditableImage }) -> ())
+function DeferredCaptures.startEdit(plugin: Plugin, onFlush: ({ FlushedCapture }) -> ())
 	activePlugin = plugin
 
 	local editSessionId = HttpService:GenerateGUID(false)
@@ -251,7 +367,12 @@ function DeferredCaptures.startClient(plugin: Plugin): (boolean, string?)
 	writePlayRecord(editSessionId, clientId, false)
 
 	plugin.Unloading:Connect(function()
+		for id in placeholders do
+			refreshPlacement(id)
+		end
+
 		activeClientId = nil
+		writePlacements(clientId)
 		writePlayRecord(editSessionId, clientId, true)
 	end)
 
@@ -271,14 +392,38 @@ function DeferredCaptures.getSessionScaleOS(): Vector2?
 	return sessionScaleOS
 end
 
-function DeferredCaptures.enqueue(recipe: Recipe.Recipe): number
+function DeferredCaptures.enqueue(recipe: Recipe.Recipe): PendingCapture
 	local clientId = assert(activeClientId, "Deferred captures are not active in this session.")
+	local id = HttpService:GenerateGUID(false)
 
 	local queue = readQueue(clientId)
-	table.insert(queue, recipe:serialize())
+	table.insert(queue, { id = id, recipe = recipe:serialize() })
 	setSetting(getQueueKey(clientId), queue)
 
-	return #queue
+	if not hasAnnouncedDeferral then
+		hasAnnouncedDeferral = true
+		print("Photobooth: Captures taken during a playtest are processed in edit mode when the playtest stops.")
+	end
+
+	return { deferredCaptureId = id }
+end
+
+function DeferredCaptures.isPending(result: CaptureResult): boolean
+	return typeof(result) == "table" and type((result :: any).deferredCaptureId) == "string"
+end
+
+function DeferredCaptures.trackPlaceholder(pending: PendingCapture, placeholder: Instance)
+	local id = pending.deferredCaptureId
+	placeholders[id] = placeholder
+
+	placeholder:GetPropertyChangedSignal("Name"):Connect(function()
+		refreshPlacement(id)
+	end)
+	placeholder.AncestryChanged:Connect(function()
+		refreshPlacement(id)
+	end)
+
+	refreshPlacement(id)
 end
 
 --

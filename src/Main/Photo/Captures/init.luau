@@ -26,19 +26,17 @@ local function wrap<T...>(callback: (T...) -> Recipe.Recipe)
 
 		local recipe = callback(...)
 		if recipe:isDeferred() then
-			local pendingCount = DeferredCaptures.enqueue(recipe)
-			print(`Photobooth: Capture saved ({pendingCount} pending). It will be processed when the playtest stops.`)
-			return {}
+			return { DeferredCaptures.enqueue(recipe) } :: { DeferredCaptures.CaptureResult }
 		end
 
-		return { Recipe.execute(recipe) }
+		return { Recipe.execute(recipe) } :: { DeferredCaptures.CaptureResult }
 	end
 
 	ticketLookup[wrapped] = myTicket
 	return wrapped
 end
 
-local function getOrder<T...>(exported: { [string]: (T...) -> { EditableImage } })
+local function getOrder<T...>(exported: { [string]: (T...) -> { DeferredCaptures.CaptureResult } })
 	local order = Sift.Dictionary.keys(exported)
 	table.sort(order, function(a, b)
 		return ticketLookup[exported[a]] < ticketLookup[exported[b]]
