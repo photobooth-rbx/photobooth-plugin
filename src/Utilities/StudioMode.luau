@@ -3,6 +3,10 @@ local RunService = game:GetService("RunService") :: RunService
 
 local StudioMode = {}
 
+function StudioMode.isEditMode()
+	return RunService:IsStudio() and RunService:IsEdit()
+end
+
 function StudioMode.isClientPlayMode()
 	return RunService:IsStudio() and RunService:IsRunning() and RunService:IsClient()
 end

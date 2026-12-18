@@ -9,6 +9,7 @@ local Constants = require(pluginRoot.Constants)
 local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local StateManager = require(pluginRoot.Main.StateManager)
 
+local ALLOW_STUDIO_CAPTURE_SERVICE = true
 local OS_MISMATCH = "OS Scale mismatch. You may need to go into photobooth settings and refresh the OS scale value."
 
 local Screenshot = {}
@@ -23,7 +24,7 @@ local function isStudioCaptureServiceEnabled()
 	local success, result = pcall(function()
 		return not not settings():GetFFlag("ImageScreenCaptureEnabled4")
 	end)
-	return success and result
+	return ALLOW_STUDIO_CAPTURE_SERVICE and success and result
 end
 
 local function getStudioCaptureAsync(rect: Rect?)
@@ -52,13 +53,19 @@ local function getEditImageFromStudioCapture(capture: StudioScreenshotCapture)
 	return editImage
 end
 
-local function takeCaptureServiceEditImageAsync()
+local function getCaptureUriFuture()
 	local contentUriFuture = Future.new() :: Future.Future<string>
 	CaptureService:CaptureScreenshot(function(contentUri: string)
 		-- this is a significant bottleneck for speed
 		-- it can take roughly 0.3 seconds to complete
 		contentUriFuture:complete(contentUri)
 	end)
+
+	return contentUriFuture
+end
+
+local function takeCaptureServiceEditImageAsync()
+	local contentUriFuture = getCaptureUriFuture()
 
 	local contentUri = contentUriFuture:expect()
 	local editImage = AssetService:CreateEditableImageAsync(Content.fromUri(contentUri)) :: EditableImage
@@ -123,9 +130,8 @@ end
 -- Public
 
 function Screenshot.isCapturingEnabled()
-	local isStudioEditMode = RunService:IsStudio() and RunService:IsEdit()
 	local isClientCapturingEnabled = StudioMode.isClientPlayMode() and isStudioCaptureServiceEnabled()
-	return isStudioEditMode or isClientCapturingEnabled
+	return StudioMode.isEditMode() or isClientCapturingEnabled
 end
 
 function Screenshot.calculateScaleOSAsync()
