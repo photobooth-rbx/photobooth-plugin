@@ -2,7 +2,14 @@
 -- since there's no such thing as half a pixel, what's actually rendered
 -- can change by a pixel or two.
 
+local GuiService = game:GetService("GuiService")
+
 local RenderRect = {}
+
+function RenderRect.toScreenPosition(absPosition: Vector2)
+	local topLeftInset = GuiService:GetGuiInset()
+	return absPosition + topLeftInset
+end
 
 function RenderRect.fromAbs(position: Vector2, size: Vector2)
 	local minX = math.round(position.X)
@@ -25,9 +32,9 @@ function RenderRect.fromViewportCenter(size: Vector2)
 end
 
 function RenderRect.fromGuiObject(subject: GuiObject)
-	local absPosition = subject.AbsolutePosition
+	local screenPosition = RenderRect.toScreenPosition(subject.AbsolutePosition)
 	local absSize = subject.AbsoluteSize
-	return RenderRect.fromAbs(absPosition, absSize)
+	return RenderRect.fromAbs(screenPosition, absSize)
 end
 
 return RenderRect

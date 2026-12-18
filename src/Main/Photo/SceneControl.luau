@@ -1,4 +1,5 @@
 local StudioDeviceSimulatorService = game:GetService("StudioDeviceSimulatorService")
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -99,6 +100,7 @@ local function freezeEmitters()
 		["Smoke"] = { TimeScale = 0 },
 		["Sparkles"] = { TimeScale = 0 },
 		["ParticleEmitter"] = { TimeScale = 0 },
+		["Explosion"] = { TimeScale = 0 },
 
 		["Terrain"] = { WaterWaveSpeed = 0 },
 	}
@@ -125,6 +127,51 @@ local function freezeEmitters()
 	end)
 end
 
+local function freezeAnimations()
+	local trove = Trove.new()
+	local trackSpeeds: { [AnimationTrack]: number } = {}
+
+	local function freezeTrack(track: AnimationTrack)
+		if trackSpeeds[track] == nil then
+			trackSpeeds[track] = track.Speed
+			track:AdjustSpeed(0)
+		end
+	end
+
+	for _, animator in workspace:QueryDescendants(`[ClassName = "Animator"]`) do
+		local animatorInstance = animator :: Animator
+		for _, track in animatorInstance:GetPlayingAnimationTracks() do
+			freezeTrack(track)
+		end
+		trove:Add(animatorInstance.AnimationPlayed:Connect(freezeTrack))
+	end
+
+	return SceneControl.once(function()
+		trove:Destroy()
+		for track, speed in trackSpeeds do
+			if track.IsPlaying then
+				track:AdjustSpeed(speed)
+			end
+		end
+	end)
+end
+
+local function freezeLocalCharacter()
+	local character = Players.LocalPlayer and Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	if not root or root.Anchored then
+		return function() end
+	end
+
+	root.Anchored = true
+
+	return SceneControl.once(function()
+		if root.Parent then
+			root.Anchored = false
+		end
+	end)
+end
+
 -- Public
 
 function SceneControl.once<T..., U...>(callback: (T...) -> U...)
@@ -135,25 +182,6 @@ function SceneControl.once<T..., U...>(callback: (T...) -> U...)
 			return callback(...)
 		end
 	end
-end
-
-function SceneControl.cleanupOnError(trove: Trove.Trove)
-	local isComplete = false
-
-	local function markComplete()
-		isComplete = true
-	end
-
-	local function addImage(editImage: EditableImage)
-		trove:Add(function()
-			if not isComplete then
-				editImage:Destroy()
-			end
-		end)
-		return editImage
-	end
-
-	return addImage, markComplete
 end
 
 function SceneControl.setProperties(instance: Instance, properties: { [string]: any })
@@ -179,6 +207,8 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	trove:Add(freezeCamera())
 	if isViewport then
 		trove:Add(freezeEmitters())
+		trove:Add(freezeAnimations())
+		trove:Add(freezeLocalCharacter())
 	end
 
 	local success, err: string? = pcall(callback)

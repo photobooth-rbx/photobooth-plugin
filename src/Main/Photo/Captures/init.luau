@@ -4,6 +4,9 @@ local Sift = require(pluginRoot.Packages.Sift)
 local StateManager = require(pluginRoot.Main.StateManager)
 local Types = require(pluginRoot.Main.Bindings.Interface.Types)
 
+local Recipe = require(script.Recipe)
+local DeferredCaptures = require(script.Parent.DeferredCaptures)
+
 local OPEN_GL_WARN =
 	"WARN: 'Studio Settings > Rendering > Graphics Mode = OpenGL' is unsupported by Photobooth due to a Roblox bug."
 
@@ -12,7 +15,7 @@ local OPEN_GL_WARN =
 local ticket = 0
 local ticketLookup = {}
 
-local function wrap<T...>(callback: (T...) -> ...EditableImage)
+local function wrap<T...>(callback: (T...) -> Recipe.Recipe)
 	ticket = ticket + 1
 	local myTicket = ticket
 
@@ -21,14 +24,19 @@ local function wrap<T...>(callback: (T...) -> ...EditableImage)
 			error(OPEN_GL_WARN, 0)
 		end
 
-		return { callback(...) }
+		local recipe = callback(...)
+		if recipe:isDeferred() then
+			return { DeferredCaptures.enqueue(recipe) } :: { DeferredCaptures.CaptureResult }
+		end
+
+		return { Recipe.execute(recipe) } :: { DeferredCaptures.CaptureResult }
 	end
 
 	ticketLookup[wrapped] = myTicket
 	return wrapped
 end
 
-local function getOrder<T...>(exported: { [string]: (T...) -> { EditableImage } })
+local function getOrder<T...>(exported: { [string]: (T...) -> { DeferredCaptures.CaptureResult } })
 	local order = Sift.Dictionary.keys(exported)
 	table.sort(order, function(a, b)
 		return ticketLookup[exported[a]] < ticketLookup[exported[b]]

@@ -1,6 +1,9 @@
 local RunService = game:GetService("RunService")
+local SelectionService = game:GetService("Selection")
+local StarterGui = game:GetService("StarterGui")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
+local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
 local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Constants = require(pluginRoot.Constants)
 
@@ -27,11 +30,10 @@ local function waitForViewportSettled(minTime: number)
 end
 
 local function updateScaleOS()
-	local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
 	local SceneControl = require(pluginRoot.Main.Photo.SceneControl)
 
 	local _isEmulator, undoEmulator = SceneControl.emulatorEnforcement()
-	local scale = Screenshot.calculateScaleOS()
+	local scale = Screenshot.calculateScaleOSAsync()
 	undoEmulator()
 
 	StateManager.temporary:update()(function(state)
@@ -76,25 +78,65 @@ local function updateExperimentalMode()
 	end)
 end
 
+local function startDeferredCaptures(plugin: Plugin)
+	local DeferredCaptures = require(pluginRoot.Main.Photo.DeferredCaptures)
+
+	if StudioMode.isClientPlayMode() then
+		local success, reason = DeferredCaptures.startClient(plugin)
+		if not success then
+			warn(`Photobooth: Capturing is unavailable in this playtest because {reason}.`)
+			return false
+		end
+
+		StateManager.temporary:update()(function(state)
+			state.scaleOS = DeferredCaptures.getSessionScaleOS() or state.scaleOS
+			return state
+		end)
+	else
+		DeferredCaptures.startEdit(plugin, function(flushed)
+			local Photo = require(pluginRoot.Main.Photo)
+
+			local exported = {}
+			for _, capture in flushed do
+				local meshPart = Photo.export({ capture.image }, capture.parent or StarterGui)[1]
+				if capture.name then
+					meshPart.Name = capture.name
+				end
+				table.insert(exported, meshPart)
+			end
+
+			SelectionService:Set(exported)
+		end)
+	end
+
+	return true
+end
+
 -- Public
 
 function Plugin.build(plugin: Plugin)
-	if not (RunService:IsStudio() and RunService:IsEdit()) then
+	if not Screenshot.isCapturingEnabled() then
 		return
 	end
 
 	StateManager.initPluginSaving(plugin)
 	updateExperimentalMode()
 
+	if not startDeferredCaptures(plugin) then
+		return
+	end
+
 	-- load the modules after the state has been setup
 	local UserInterface = require(pluginRoot.Main.UserInterface)
 	local Bindings = require(pluginRoot.Main.Bindings)
 
-	task.spawn(function()
-		-- the viewport size must remain unchanged for X seconds
-		waitForViewportSettled(1)
-		updateScaleOS()
-	end)
+	if not StudioMode.isClientPlayMode() then
+		task.spawn(function()
+			-- the viewport size must remain unchanged for X seconds
+			waitForViewportSettled(1)
+			updateScaleOS()
+		end)
+	end
 
 	local toolbar = plugin:CreateToolbar("Photobooth")
 	UserInterface.mountApps(plugin, toolbar)

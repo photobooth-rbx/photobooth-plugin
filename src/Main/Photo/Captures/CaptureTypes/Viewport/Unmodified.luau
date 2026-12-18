@@ -4,8 +4,10 @@ local Trove = require(pluginRoot.Packages.Trove)
 local Types = require(pluginRoot.Main.Bindings.Interface.Types)
 
 local photoRoot = script:FindFirstAncestor("Photo")
-local Screenshot = require(photoRoot.Captures.Screenshot)
 local SceneControl = require(photoRoot.SceneControl)
+
+local capturesRoot = script:FindFirstAncestor("Captures")
+local Recipe = require(capturesRoot.Recipe)
 
 local function operation(options: Types.CaptureViewportOptions, isFullscreen: boolean?, trove: Trove.Trove)
 	local isEmulator, undoEmulator = SceneControl.emulatorEnforcement()
@@ -13,12 +15,17 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 
 	trove:Add(SceneControl.hideScreenUI())
 
+	local recipe = Recipe.new()
+	trove:Add(function()
+		recipe:Destroy()
+	end)
+
 	SceneControl.yieldUntilNextFrame()
-	local capture = Screenshot.rect(options.rect, isFullscreen, isEmulator)
+	recipe:output(recipe:capture(options.rect, isFullscreen, isEmulator))
 
 	undoEmulator()
 
-	return capture
+	return recipe
 end
 
 return operation

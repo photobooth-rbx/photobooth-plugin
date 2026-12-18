@@ -5,19 +5,23 @@ local Types = require(pluginRoot.Main.Bindings.Interface.Types)
 local Trove = require(pluginRoot.Packages.Trove)
 
 local photoRoot = script:FindFirstAncestor("Photo")
-local Screenshot = require(photoRoot.Captures.Screenshot)
 local Background = require(photoRoot.Tools.Background)
 local FogOverride = require(photoRoot.Tools.FogOverride)
 local SceneControl = require(photoRoot.SceneControl)
 
 local capturesRoot = script:FindFirstAncestor("Captures")
-local Composers = require(capturesRoot.Composers)
+local Recipe = require(capturesRoot.Recipe)
 
 local ATMOSPHERE_WAIT = 0.5
 
 local function operation(options: Types.CaptureViewportOptions, isFullscreen: boolean?, trove: Trove.Trove)
 	local isEmulator, undoEmulator = SceneControl.emulatorEnforcement()
 	trove:Add(undoEmulator)
+
+	local recipe = Recipe.new()
+	trove:Add(function()
+		recipe:Destroy()
+	end)
 
 	trove:Add(SceneControl.hideScreenUI())
 	local colorCorrection = trove:Add(SceneControl.getAppliedColorCorrectionCopy())
@@ -53,10 +57,7 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 		end)
 
 		SceneControl.yieldUntilNextFrame()
-		atmoOnBlackSubject = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-		trove:Add(function()
-			atmoOnBlackSubject:Destroy()
-		end)
+		atmoOnBlackSubject = recipe:capture(options.rect, isFullscreen, isEmulator)
 
 		-- capture scene w/ atmosphere only skybox
 		-- re-parenting the model is not good b/c it's expensive and it causes particles to restart
@@ -71,19 +72,13 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 		end)
 
 		SceneControl.yieldUntilNextFrame()
-		atmoOnBlackBackground = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-		trove:Add(function()
-			atmoOnBlackBackground:Destroy()
-		end)
+		atmoOnBlackBackground = recipe:capture(options.rect, isFullscreen, isEmulator)
 
 		camera.CFrame = renderCF
 		fogBackground:setMaterial(Enum.Material.SmoothPlastic)
 	elseif SceneControl.isGradedLightingRequired() or Lighting.ExposureCompensation ~= 0 or hasSpatialEffects then
 		SceneControl.yieldUntilNextFrame()
-		gradedOnBlack = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-		trove:Add(function()
-			gradedOnBlack:Destroy()
-		end)
+		gradedOnBlack = recipe:capture(options.rect, isFullscreen, isEmulator)
 	end
 
 	-- prepare for retro scene capturing
@@ -98,20 +93,14 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 	local onBlackRetroSpatial
 	if hasSpatialEffects then
 		SceneControl.yieldUntilNextFrame()
-		onBlackRetroSpatial = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-		trove:Add(function()
-			onBlackRetroSpatial:Destroy()
-		end)
+		onBlackRetroSpatial = recipe:capture(options.rect, isFullscreen, isEmulator)
 	end
 
 	setSpatialEffectsHidden(true)
 
 	-- capture on retro black
 	SceneControl.yieldUntilNextFrame()
-	local onBlackRetro = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-	trove:Add(function()
-		onBlackRetro:Destroy()
-	end)
+	local onBlackRetro = recipe:capture(options.rect, isFullscreen, isEmulator)
 
 	-- capture on retro white
 	fogBackground:setColor(Color3.new(1, 1, 1))
@@ -121,10 +110,7 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 	end
 
 	SceneControl.yieldUntilNextFrame()
-	local onWhiteRetro = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-	trove:Add(function()
-		onWhiteRetro:Destroy()
-	end)
+	local onWhiteRetro = recipe:capture(options.rect, isFullscreen, isEmulator)
 
 	-- capture on retro white w/ the spatial effects re-applied
 	local onWhiteRetroSpatial
@@ -132,10 +118,7 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 		setSpatialEffectsHidden(false)
 
 		SceneControl.yieldUntilNextFrame()
-		onWhiteRetroSpatial = Screenshot.rect(options.rect, isFullscreen, isEmulator)
-		trove:Add(function()
-			onWhiteRetroSpatial:Destroy()
-		end)
+		onWhiteRetroSpatial = recipe:capture(options.rect, isFullscreen, isEmulator)
 
 		setSpatialEffectsHidden(true)
 	end
@@ -149,40 +132,17 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 		task.wait(ATMOSPHERE_WAIT)
 	end
 
-	local capture
-	local errorWatch, markComplete = SceneControl.cleanupOnError(trove)
-	if not setAtmosphereHidden then
-		capture = errorWatch(
-			Composers.reverseBlend(
-				onWhiteRetro,
-				onBlackRetro,
-				onWhiteRetroSpatial,
-				onBlackRetroSpatial,
-				gradedOnBlack,
-				nil,
-				colorCorrection
-			)
-		)
-	else
-		capture = errorWatch(
-			Composers.reverseBlend(
-				onWhiteRetro,
-				onBlackRetro,
-				onWhiteRetroSpatial,
-				onBlackRetroSpatial,
-				atmoOnBlackSubject,
-				atmoOnBlackBackground,
-				colorCorrection
-			)
-		)
-	end
+	recipe:reverseBlend({
+		onWhite = onWhiteRetro,
+		onBlack = onBlackRetro,
+		onWhiteSpatial = onWhiteRetroSpatial,
+		onBlackSpatial = onBlackRetroSpatial,
+		subjectOnBlack = atmoOnBlackSubject or gradedOnBlack,
+		backgroundOnBlack = atmoOnBlackBackground,
+	}, colorCorrection)
+	recipe:setAlphaBleed(options.alphaBleed)
 
-	if options.alphaBleed then
-		Composers.alphaBleed(capture)
-	end
-
-	markComplete()
-	return capture
+	return recipe
 end
 
 return operation
