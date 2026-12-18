@@ -3,7 +3,6 @@ local StudioComponents = require(pluginRoot.Packages.StudioComponents)
 local React = require(pluginRoot.Packages.React)
 
 local RenderRect = require(pluginRoot.Main.Bindings.Interface.Helpers.RenderRect)
-local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Constants = require(pluginRoot.Constants)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
@@ -105,9 +104,7 @@ local function clampRect(
 		boundMaxY = boundMinY
 	end
 
-	local maxCaptureSize = if StudioMode.isClientPlayMode()
-		then Constants.MaxClientCaptureRectSize
-		else Constants.MaxEditModeCaptureRectSize
+	local maxCaptureSize = Constants.MaxEditModeCaptureRectSize
 
 	local maxWidth = math.min(maxCaptureSize.X * scaleOS.X, boundMaxX - boundMinX)
 	local maxHeight = math.min(maxCaptureSize.Y * scaleOS.Y, boundMaxY - boundMinY)

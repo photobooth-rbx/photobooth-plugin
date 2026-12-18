@@ -1,4 +1,3 @@
-local RunService = game:GetService("RunService")
 local AssetService = game:GetService("AssetService")
 local CaptureService = game:GetService("CaptureService")
 local StudioCaptureService = game:GetService("StudioCaptureService")
@@ -13,6 +12,13 @@ local ALLOW_STUDIO_CAPTURE_SERVICE = true
 local OS_MISMATCH = "OS Scale mismatch. You may need to go into photobooth settings and refresh the OS scale value."
 
 local Screenshot = {}
+
+export type DeferredCapture = {
+	uri: string,
+	rect: Rect?,
+	viewportSize: Vector2,
+	scaleOS: Vector2,
+}
 
 -- Private
 
@@ -64,74 +70,99 @@ local function getCaptureUriFuture()
 	return contentUriFuture
 end
 
-local function takeCaptureServiceEditImageAsync()
-	local contentUriFuture = getCaptureUriFuture()
-
-	local contentUri = contentUriFuture:expect()
-	local editImage = AssetService:CreateEditableImageAsync(Content.fromUri(contentUri)) :: EditableImage
-
-	return editImage
+local function editImageFromUriAsync(contentUri: string)
+	return AssetService:CreateEditableImageAsync(Content.fromUri(contentUri)) :: EditableImage
 end
 
-local function screenshot(rect: Rect?, skipScaleValidation: boolean?)
-	local useStudioCaptureService = isStudioCaptureServiceEnabled()
+local function takeCaptureServiceEditImageAsync()
+	return editImageFromUriAsync(getCaptureUriFuture():expect())
+end
 
-	local editImage, viewportCaptureSize
-	local studioCaptureServiceSuccess = false
-	if useStudioCaptureService then
-		local captureSize = if rect then rect.Max - rect.Min else getViewportSize()
-		local createLimit = if StudioMode.isClientPlayMode()
-			then Constants.MaxClientCaptureRectSize
-			else Constants.MaxEditModeCaptureRectSize
-
-		if not (captureSize.X > createLimit.X or captureSize.Y > createLimit.Y) then
-			local capture = getStudioCaptureAsync(rect)
-			editImage = getEditImageFromStudioCapture(capture)
-			viewportCaptureSize = capture.OriginalSize + capture.Position
-			studioCaptureServiceSuccess = true
-		end
+local function validateScale(viewportCaptureSize: Vector2, viewportSize: Vector2, scaleOS: Vector2)
+	if viewportCaptureSize / viewportSize ~= scaleOS then
+		error("WARN: " .. OS_MISMATCH, 0)
 	end
+end
 
-	if not studioCaptureServiceSuccess then
-		useStudioCaptureService = false
-		editImage = takeCaptureServiceEditImageAsync()
-		viewportCaptureSize = editImage.Size
-	end
+local function crop(editImage: EditableImage, rect: Rect)
+	local rectSize = rect.Max - rect.Min
+	local croppedBuffer = editImage:ReadPixelsBuffer(rect.Min, rectSize)
+	local cropped = AssetService:CreateEditableImage({ Size = rectSize })
+	cropped:WritePixelsBuffer(Vector2.zero, rectSize, croppedBuffer)
+	editImage:Destroy()
+	return cropped
+end
 
-	local result
-	local success, err: string? = pcall(function()
-		local viewportSize = getViewportSize()
-		local scale = viewportCaptureSize / viewportSize
+local function fromCaptureServiceAsync(
+	contentUri: string,
+	rect: Rect?,
+	viewportSize: Vector2,
+	scaleOS: Vector2,
+	skipScaleValidation: boolean?
+): EditableImage
+	local editImage = editImageFromUriAsync(contentUri)
 
-		if not skipScaleValidation and scale ~= StateManager.temporary:get().scaleOS then
-			error("WARN: " .. OS_MISMATCH, 0)
+	local success, result = pcall(function()
+		if not skipScaleValidation then
+			validateScale(editImage.Size, viewportSize, scaleOS)
 		end
 
-		if not useStudioCaptureService and rect then
-			local rectSize = rect.Max - rect.Min
-			local croppedBuffer = editImage:ReadPixelsBuffer(rect.Min, rectSize)
-			local cropped = AssetService:CreateEditableImage({ Size = rectSize })
-			cropped:WritePixelsBuffer(Vector2.zero, rectSize, croppedBuffer)
-			editImage:Destroy()
-			result = cropped
-		else
-			result = editImage
-		end
+		return if rect then crop(editImage, rect) else editImage
 	end)
 
-	if not success and err then
+	if not success then
 		editImage:Destroy()
-		error(err, 0)
+		error(result, 0)
 	end
 
 	return result
 end
 
+local function screenshot(rect: Rect?, skipScaleValidation: boolean?): EditableImage
+	local viewportSize = getViewportSize()
+	local scaleOS = StateManager.temporary:get().scaleOS
+
+	if isStudioCaptureServiceEnabled() then
+		local captureSize = if rect then rect.Max - rect.Min else viewportSize
+		local createLimit = Constants.MaxEditModeCaptureRectSize
+
+		if not (captureSize.X > createLimit.X or captureSize.Y > createLimit.Y) then
+			local capture = getStudioCaptureAsync(rect)
+			local viewportCaptureSize = capture.OriginalSize + capture.Position
+			local editImage = getEditImageFromStudioCapture(capture)
+
+			if not skipScaleValidation then
+				local success, err: string? = pcall(function()
+					validateScale(viewportCaptureSize, viewportSize, scaleOS)
+				end)
+
+				if not success then
+					editImage:Destroy()
+					error(err, 0)
+				end
+			end
+
+			return editImage
+		end
+	end
+
+	return fromCaptureServiceAsync(getCaptureUriFuture():expect(), rect, viewportSize, scaleOS, skipScaleValidation)
+end
+
+local function assertRectSize(rect: Rect)
+	assert(
+		not (
+				rect.Width > Constants.MaxEditModeCaptureRectSize.X
+				or rect.Height > Constants.MaxEditModeCaptureRectSize.Y
+			),
+		`Capture target is larger than {Constants.MaxEditModeCaptureRectSize.X} x {Constants.MaxEditModeCaptureRectSize.Y}.`
+	)
+end
+
 -- Public
 
 function Screenshot.isCapturingEnabled()
-	local isClientCapturingEnabled = StudioMode.isClientPlayMode() and isStudioCaptureServiceEnabled()
-	return StudioMode.isEditMode() or isClientCapturingEnabled
+	return StudioMode.isEditMode() or StudioMode.isClientPlayMode()
 end
 
 function Screenshot.calculateScaleOSAsync()
@@ -176,16 +207,36 @@ function Screenshot.rect(rect: Rect, isFullscreen: boolean?, skipScaleValidation
 	if isFullscreen then
 		return screenshot(nil, skipScaleValidation)
 	else
-		assert(
-			not (
-					rect.Width > Constants.MaxEditModeCaptureRectSize.X
-					or rect.Height > Constants.MaxEditModeCaptureRectSize.Y
-				),
-			`Capture target is larger than {Constants.MaxEditModeCaptureRectSize.X} x {Constants.MaxEditModeCaptureRectSize.Y}.`
-		)
-
+		assertRectSize(rect)
 		return screenshot(rect, skipScaleValidation)
 	end
+end
+
+function Screenshot.deferredRect(rect: Rect, isFullscreen: boolean?): DeferredCapture
+	if isFullscreen == nil then
+		isFullscreen = Screenshot.isFullscreenRect(rect)
+	end
+
+	if not isFullscreen then
+		assertRectSize(rect)
+	end
+
+	return {
+		uri = getCaptureUriFuture():expect(),
+		rect = if isFullscreen then nil else rect,
+		viewportSize = getViewportSize(),
+		scaleOS = StateManager.temporary:get().scaleOS,
+	}
+end
+
+function Screenshot.fromDeferredAsync(deferred: DeferredCapture, skipScaleValidation: boolean?)
+	return fromCaptureServiceAsync(
+		deferred.uri,
+		deferred.rect,
+		deferred.viewportSize,
+		deferred.scaleOS,
+		skipScaleValidation
+	)
 end
 
 --

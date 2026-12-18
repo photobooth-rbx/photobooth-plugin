@@ -5,6 +5,7 @@ local StateManager = require(pluginRoot.Main.StateManager)
 local Types = require(pluginRoot.Main.Bindings.Interface.Types)
 
 local Recipe = require(script.Recipe)
+local DeferredCaptures = require(script.Parent.DeferredCaptures)
 
 local OPEN_GL_WARN =
 	"WARN: 'Studio Settings > Rendering > Graphics Mode = OpenGL' is unsupported by Photobooth due to a Roblox bug."
@@ -24,6 +25,12 @@ local function wrap<T...>(callback: (T...) -> Recipe.Recipe)
 		end
 
 		local recipe = callback(...)
+		if recipe:isDeferred() then
+			local pendingCount = DeferredCaptures.enqueue(recipe)
+			print(`Photobooth: Capture saved ({pendingCount} pending). It will be processed when the playtest stops.`)
+			return {}
+		end
+
 		return { Recipe.execute(recipe) }
 	end
 

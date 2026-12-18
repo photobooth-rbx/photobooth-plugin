@@ -1,5 +1,10 @@
+local pluginRoot = script:FindFirstAncestor("PluginRoot")
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
+
 local Composers = require(script.Parent.Composers)
 local Screenshot = require(script.Parent.Screenshot)
+
+local SERIALIZED_VERSION = 1
 
 export type SlotId = number
 
@@ -19,9 +24,46 @@ export type ReverseBlendInputs = {
 	backgroundOnBlack: SlotId?,
 }
 
-type Source = {
-	kind: "image",
-	image: EditableImage,
+type Source =
+	{
+		kind: "image",
+		image: EditableImage,
+	}
+	| {
+		kind: "deferred",
+		capture: Screenshot.DeferredCapture,
+		skipScaleValidation: boolean,
+	}
+
+type SerializedCompose =
+	{
+		kind: "slot",
+		slot: SlotId,
+	}
+	| {
+		kind: "reverseBlend",
+		inputs: ReverseBlendInputs,
+		colorCorrection: {
+			brightness: number,
+			contrast: number,
+			saturation: number,
+			tintColor: { number },
+		},
+	}
+
+export type SerializedRecipe = {
+	version: number,
+	slots: {
+		{
+			uri: string,
+			rect: { number }?,
+			viewportSize: { number },
+			scaleOS: { number },
+			skipScaleValidation: boolean,
+		}
+	},
+	compose: SerializedCompose,
+	alphaBleed: boolean,
 }
 
 type Compose =
@@ -43,6 +85,7 @@ export type Recipe = typeof(setmetatable(
 	{} :: {
 		slots: { [SlotId]: Source },
 		nextSlot: SlotId,
+		deferCaptures: boolean,
 		compose: Compose?,
 		alphaBleed: boolean,
 	},
@@ -57,7 +100,30 @@ local function resolve(self: Recipe, slot: SlotId?): EditableImage?
 	end
 
 	local source = assert(self.slots[slot], `Recipe is missing slot {slot}.`)
-	return source.image
+	if source.kind == "image" then
+		return source.image
+	end
+
+	local image = Screenshot.fromDeferredAsync(source.capture, source.skipScaleValidation)
+	self.slots[slot] = { kind = "image", image = image }
+	return image
+end
+
+local function destroyImages(self: Recipe, except: EditableImage?)
+	for _, source in self.slots do
+		if source.kind == "image" and source.image ~= except then
+			source.image:Destroy()
+		end
+	end
+	table.clear(self.slots)
+end
+
+local function fromVector2(vector: Vector2)
+	return { vector.X, vector.Y }
+end
+
+local function toVector2(values: { number })
+	return Vector2.new(values[1], values[2])
 end
 
 local function createColorCorrection(props: ColorCorrectionProps)
@@ -101,19 +167,31 @@ function Recipe.new()
 	local self = setmetatable({}, Recipe) :: Recipe
 	self.slots = {}
 	self.nextSlot = 1
+	self.deferCaptures = StudioMode.isClientPlayMode()
 	self.compose = nil
 	self.alphaBleed = false
 	return self
 end
 
 function Recipe.capture(self: Recipe, rect: Rect, isFullscreen: boolean?, skipScaleValidation: boolean?): SlotId
-	local image = Screenshot.rect(rect, isFullscreen, skipScaleValidation)
-
 	local slot = self.nextSlot
 	self.nextSlot += 1
-	self.slots[slot] = { kind = "image", image = image }
+
+	if self.deferCaptures then
+		self.slots[slot] = {
+			kind = "deferred",
+			capture = Screenshot.deferredRect(rect, isFullscreen),
+			skipScaleValidation = not not skipScaleValidation,
+		}
+	else
+		self.slots[slot] = { kind = "image", image = Screenshot.rect(rect, isFullscreen, skipScaleValidation) }
+	end
 
 	return slot
+end
+
+function Recipe.isDeferred(self: Recipe)
+	return self.deferCaptures
 end
 
 function Recipe.output(self: Recipe, slot: SlotId)
@@ -157,21 +235,102 @@ function Recipe.execute(self: Recipe): EditableImage
 		error(err, 0)
 	end
 
-	for _, source in self.slots do
-		if source.image ~= output then
-			source.image:Destroy()
-		end
-	end
-	table.clear(self.slots)
+	destroyImages(self, output)
 
 	return output :: EditableImage
 end
 
-function Recipe.Destroy(self: Recipe)
-	for _, source in self.slots do
-		source.image:Destroy()
+function Recipe.serialize(self: Recipe): SerializedRecipe
+	local composeStep = assert(self.compose, "Recipe has no output.")
+
+	local slots = {}
+	for slot = 1, self.nextSlot - 1 do
+		local source = assert(self.slots[slot], `Recipe is missing slot {slot}.`)
+		assert(source.kind == "deferred", "Only deferred recipes can be serialized.")
+
+		local capture = source.capture
+		local rect = capture.rect
+		slots[slot] = {
+			uri = capture.uri,
+			rect = if rect then { rect.Min.X, rect.Min.Y, rect.Max.X, rect.Max.Y } else nil,
+			viewportSize = fromVector2(capture.viewportSize),
+			scaleOS = fromVector2(capture.scaleOS),
+			skipScaleValidation = source.skipScaleValidation,
+		}
 	end
-	table.clear(self.slots)
+
+	local serializedCompose: SerializedCompose
+	if composeStep.kind == "slot" then
+		serializedCompose = { kind = "slot", slot = composeStep.slot }
+	else
+		local colorCorrection = composeStep.colorCorrection
+		local tintColor = colorCorrection.TintColor
+		serializedCompose = {
+			kind = "reverseBlend",
+			inputs = table.clone(composeStep.inputs),
+			colorCorrection = {
+				brightness = colorCorrection.Brightness,
+				contrast = colorCorrection.Contrast,
+				saturation = colorCorrection.Saturation,
+				tintColor = { tintColor.R, tintColor.G, tintColor.B },
+			},
+		}
+	end
+
+	return {
+		version = SERIALIZED_VERSION,
+		slots = slots,
+		compose = serializedCompose,
+		alphaBleed = self.alphaBleed,
+	}
+end
+
+function Recipe.deserialize(data: SerializedRecipe): Recipe
+	assert(data.version == SERIALIZED_VERSION, `Unsupported recipe version {data.version}.`)
+
+	local self = Recipe.new()
+	self.deferCaptures = false
+
+	for slot, serialized in data.slots do
+		local rect = serialized.rect
+		self.slots[slot] = {
+			kind = "deferred",
+			capture = {
+				uri = serialized.uri,
+				rect = if rect then Rect.new(rect[1], rect[2], rect[3], rect[4]) else nil,
+				viewportSize = toVector2(serialized.viewportSize),
+				scaleOS = toVector2(serialized.scaleOS),
+			},
+			skipScaleValidation = serialized.skipScaleValidation,
+		}
+	end
+	self.nextSlot = #data.slots + 1
+
+	local serializedCompose = data.compose
+	if serializedCompose.kind == "slot" then
+		self.compose = { kind = "slot", slot = serializedCompose.slot }
+	else
+		local colorCorrection = serializedCompose.colorCorrection
+		local tint = colorCorrection.tintColor
+		self.compose = {
+			kind = "reverseBlend",
+			inputs = table.clone(serializedCompose.inputs),
+			colorCorrection = {
+				Brightness = colorCorrection.brightness,
+				Contrast = colorCorrection.contrast,
+				Saturation = colorCorrection.saturation,
+				TintColor = Color3.new(tint[1], tint[2], tint[3]),
+			},
+		}
+	end
+
+	self.alphaBleed = data.alphaBleed
+
+	return self
+end
+
+function Recipe.Destroy(self: Recipe)
+	destroyImages(self)
 end
 
 --
