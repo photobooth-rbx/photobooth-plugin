@@ -185,7 +185,8 @@ end
 local function useScaledViewportRect(viewportRect: Rect, scaleOS: Vector2)
 	local getScaledViewportRect = React.useCallback(function()
 		local viewportSize = Vector2.new(viewportRect.Width, viewportRect.Height)
-		return RenderRect.fromAbs(viewportRect.Min * scaleOS, viewportSize * scaleOS)
+		local screenPosition = RenderRect.toScreenPosition(viewportRect.Min)
+		return RenderRect.fromAbs(screenPosition * scaleOS, viewportSize * scaleOS)
 	end, { viewportRect, scaleOS } :: { any })
 
 	local scaledViewportRect, setScaledViewportRect = React.useState(getScaledViewportRect())

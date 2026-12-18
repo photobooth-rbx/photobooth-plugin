@@ -283,7 +283,8 @@ function UIBoundsClass.GetRect(self: UIBounds)
 	-- aabbFrame's absolute geometry is in on-screen (viewport) pixels and already includes
 	-- the UIScale; convert to captured-screenshot pixels by applying the OS scale.
 	local scaleOS = StateManager.temporary:get().scaleOS
-	return RenderRect.fromAbs(self.aabbFrame.AbsolutePosition * scaleOS, self.aabbFrame.AbsoluteSize * scaleOS)
+	local screenPosition = RenderRect.toScreenPosition(self.aabbFrame.AbsolutePosition)
+	return RenderRect.fromAbs(screenPosition * scaleOS, self.aabbFrame.AbsoluteSize * scaleOS)
 end
 
 function UIBoundsClass.SetColor(self: UIBounds, color: Color3)
