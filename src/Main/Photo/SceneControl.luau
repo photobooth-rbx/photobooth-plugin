@@ -100,6 +100,7 @@ local function freezeEmitters()
 		["Smoke"] = { TimeScale = 0 },
 		["Sparkles"] = { TimeScale = 0 },
 		["ParticleEmitter"] = { TimeScale = 0 },
+		["Explosion"] = { TimeScale = 0 },
 
 		["Terrain"] = { WaterWaveSpeed = 0 },
 	}
