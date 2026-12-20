@@ -6,6 +6,7 @@ local Lighting = game:GetService("Lighting")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local Trove = require(pluginRoot.Packages.Trove)
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 
 local photoRoot = script:FindFirstAncestor("Photo")
 local UIHider = require(photoRoot.Tools.UIHider)
@@ -127,47 +128,22 @@ local function freezeEmitters()
 	end)
 end
 
-local function freezeAnimations()
-	local trove = Trove.new()
-	local trackSpeeds: { [AnimationTrack]: number } = {}
-
-	local function freezeTrack(track: AnimationTrack)
-		if trackSpeeds[track] == nil then
-			trackSpeeds[track] = track.Speed
-			track:AdjustSpeed(0)
-		end
-	end
-
-	for _, animator in workspace:QueryDescendants(`[ClassName = "Animator"]`) do
-		local animatorInstance = animator :: Animator
-		for _, track in animatorInstance:GetPlayingAnimationTracks() do
-			freezeTrack(track)
-		end
-		trove:Add(animatorInstance.AnimationPlayed:Connect(freezeTrack))
-	end
-
-	return SceneControl.once(function()
-		trove:Destroy()
-		for track, speed in trackSpeeds do
-			if track.IsPlaying then
-				track:AdjustSpeed(speed)
-			end
-		end
-	end)
-end
-
-local function freezeLocalCharacter()
-	local character = Players.LocalPlayer and Players.LocalPlayer.Character
-	local root = character and character.PrimaryPart
-	if not root or root.Anchored then
+local function pauseSimulation()
+	if RunService.RunState ~= Enum.RunState.Running then
 		return function() end
 	end
 
-	root.Anchored = true
+	local success, err: string? = pcall(function()
+		RunService:Pause()
+	end)
+	if not success then
+		warn(`Photobooth: Failed to pause the playtest for capture. {err}`)
+		return function() end
+	end
 
 	return SceneControl.once(function()
-		if root.Parent then
-			root.Anchored = false
+		if RunService.RunState == Enum.RunState.Paused then
+			RunService:Run()
 		end
 	end)
 end
@@ -207,9 +183,8 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	trove:Add(freezeCamera())
 	if isViewport then
 		trove:Add(freezeEmitters())
-		trove:Add(freezeAnimations())
-		trove:Add(freezeLocalCharacter())
 	end
+	trove:Add(pauseSimulation())
 
 	local success, err: string? = pcall(callback)
 	trove:Destroy()
