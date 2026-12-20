@@ -1,12 +1,10 @@
 local StudioDeviceSimulatorService = game:GetService("StudioDeviceSimulatorService")
-local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local Trove = require(pluginRoot.Packages.Trove)
-local StudioMode = require(pluginRoot.Utilities.StudioMode)
 
 local photoRoot = script:FindFirstAncestor("Photo")
 local UIHider = require(photoRoot.Tools.UIHider)
