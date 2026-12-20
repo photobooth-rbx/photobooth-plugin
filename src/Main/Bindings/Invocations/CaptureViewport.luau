@@ -23,7 +23,7 @@ local gtOptions = gt.table({
 -- stylua: ignore
 local typechecker = gt.fn(
 	gt.args(gtOptions),
-	gt.returns(gt.opt(gt.isA.BasePart()))
+	gt.returns(gt.opt(gt.isA.MeshPart()))
 )
 
 local function callback(options: typeof(gtOptions))
