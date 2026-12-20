@@ -32,6 +32,7 @@ type QueueEntry = {
 	recipe: Recipe.SerializedRecipe,
 	name: string?,
 	path: { string }?,
+	detached: boolean?,
 }
 
 type Queue = { QueueEntry }
@@ -206,16 +207,17 @@ local function flushClient(clientId: string, onFlush: ({ FlushedCapture }) -> ()
 
 	while #queue > 0 do
 		local entry = table.remove(queue, 1) :: QueueEntry
-		local success, result = pcall(processRecipe, entry.recipe)
-
-		if success then
-			table.insert(flushed, {
-				image = result,
-				name = entry.name,
-				parent = resolveParent(entry.path),
-			})
-		else
-			warn(`Photobooth: Failed to process a capture from the playtest. {formatError(result)}`)
+		if not entry.detached then
+			local success, result = pcall(processRecipe, entry.recipe)
+			if success then
+				table.insert(flushed, {
+					image = result,
+					name = entry.name,
+					parent = resolveParent(entry.path),
+				})
+			else
+				warn(`Photobooth: Failed to process a capture from the playtest. {formatError(result)}`)
+			end
 		end
 
 		setSetting(queueKey, if #queue > 0 then queue else nil)
@@ -252,6 +254,7 @@ local function writePlacements(clientId: string)
 		if placement then
 			entry.name = placement.name
 			entry.path = placement.path
+			entry.detached = placement.path == nil
 		end
 	end
 	setSetting(getQueueKey(clientId), queue)
@@ -263,15 +266,14 @@ local function refreshPlacement(id: string)
 		return
 	end
 
-	local placement = getPlacement(placeholder)
-	local previous = placements[id]
-	if not placement.path and previous then
-		placement.path = previous.path
-	end
-	placements[id] = placement
-
 	local clientId = activeClientId
-	if clientId and not isPlacementWriteScheduled then
+	if not clientId then
+		return
+	end
+
+	placements[id] = getPlacement(placeholder)
+
+	if not isPlacementWriteScheduled then
 		isPlacementWriteScheduled = true
 		task.defer(function()
 			isPlacementWriteScheduled = false
@@ -368,10 +370,6 @@ function DeferredCaptures.startClient(plugin: Plugin): (boolean, string?)
 	writePlayRecord(editSessionId, clientId, false)
 
 	plugin.Unloading:Connect(function()
-		for id in placeholders do
-			refreshPlacement(id)
-		end
-
 		activeClientId = nil
 		writePlacements(clientId)
 		writePlayRecord(editSessionId, clientId, true)

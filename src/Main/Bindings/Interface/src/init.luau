@@ -44,11 +44,11 @@ function Bindings.getMeshPart(): MeshPart
 	return Binding.invoke("getMeshPart")
 end
 
-function Bindings.captureViewport(options: CaptureViewportOptions): MeshPart?
+function Bindings.captureViewport(options: CaptureViewportOptions): BasePart?
 	return Binding.invoke("captureViewport", options)
 end
 
-function Bindings.captureUI(options: CaptureUIOptions): MeshPart?
+function Bindings.captureUI(options: CaptureUIOptions): BasePart?
 	return Binding.invoke("captureUI", options)
 end
 
