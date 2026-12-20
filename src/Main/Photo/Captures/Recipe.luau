@@ -167,7 +167,7 @@ function Recipe.new()
 	local self = setmetatable({}, Recipe) :: Recipe
 	self.slots = {}
 	self.nextSlot = 1
-	self.deferCaptures = StudioMode.isClientPlayMode()
+	self.deferCaptures = StudioMode.isPlaytestMode()
 	self.compose = nil
 	self.alphaBleed = false
 	return self

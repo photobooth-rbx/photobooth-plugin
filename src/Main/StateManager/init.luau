@@ -60,7 +60,7 @@ function State.initPluginSaving(plugin: Plugin)
 		end
 	end)
 
-	if StudioMode.isClientPlayMode() then
+	if StudioMode.isPlaytestMode() then
 		return
 	end
 

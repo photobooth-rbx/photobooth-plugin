@@ -81,7 +81,7 @@ end
 local function startDeferredCaptures(plugin: Plugin)
 	local DeferredCaptures = require(pluginRoot.Main.Photo.DeferredCaptures)
 
-	if StudioMode.isClientPlayMode() then
+	if StudioMode.isPlaytestMode() then
 		local success, reason = DeferredCaptures.startClient(plugin)
 		if not success then
 			warn(`Photobooth: Capturing is unavailable in this playtest because {reason}.`)
@@ -96,7 +96,7 @@ local function startDeferredCaptures(plugin: Plugin)
 		DeferredCaptures.startEdit(plugin, function(flushed)
 			local Photo = require(pluginRoot.Main.Photo)
 
-			local exported = {}
+			local exported: { Instance } = {}
 			for _, capture in flushed do
 				local meshPart = Photo.export({ capture.image }, capture.parent or StarterGui)[1]
 				if capture.name then
@@ -130,7 +130,7 @@ function Plugin.build(plugin: Plugin)
 	local UserInterface = require(pluginRoot.Main.UserInterface)
 	local Bindings = require(pluginRoot.Main.Bindings)
 
-	if not StudioMode.isClientPlayMode() then
+	if not StudioMode.isPlaytestMode() then
 		task.spawn(function()
 			-- the viewport size must remain unchanged for X seconds
 			waitForViewportSettled(1)

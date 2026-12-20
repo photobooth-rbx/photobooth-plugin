@@ -7,7 +7,7 @@ function StudioMode.isEditMode()
 	return RunService:IsStudio() and RunService:IsEdit()
 end
 
-function StudioMode.isClientPlayMode()
+function StudioMode.isPlaytestMode()
 	return RunService:IsStudio() and RunService:IsRunning() and RunService:IsClient()
 end
 

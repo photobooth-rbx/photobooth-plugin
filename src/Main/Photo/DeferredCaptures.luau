@@ -185,11 +185,12 @@ local function resolveParent(path: { string }?): Instance?
 		for i = 2, #path do
 			local child = current:FindFirstChild(path[i])
 			if not child then
-				child = Instance.new("Folder")
-				child.Name = path[i]
-				child.Parent = current
+				local folder = Instance.new("Folder")
+				folder.Name = path[i]
+				folder.Parent = current
+				child = folder
 			end
-			current = child
+			current = child :: Instance
 		end
 
 		return current
@@ -306,7 +307,7 @@ function DeferredCaptures.startEdit(plugin: Plugin, onFlush: ({ FlushedCapture }
 
 	task.spawn(function()
 		while activeEditSessionId == editSessionId do
-			local success, err = pcall(writeEditHeartbeat, editSessionId)
+			local success, err: string? = pcall(writeEditHeartbeat, editSessionId)
 			if not success then
 				warn(`Photobooth: Failed to update the playtest capture session. {err}`)
 			end
@@ -338,7 +339,7 @@ function DeferredCaptures.startEdit(plugin: Plugin, onFlush: ({ FlushedCapture }
 						pendingClients[clientId] = nil
 						flushedClients[clientId] = true
 
-						local success, err = pcall(flushClient, clientId, onFlush)
+						local success, err: string? = pcall(flushClient, clientId, onFlush)
 						if not success then
 							warn(`Photobooth: Failed to process playtest captures. {formatError(err)}`)
 						end

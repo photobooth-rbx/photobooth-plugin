@@ -19,7 +19,7 @@ end
 function UserInterface.mountApps(plugin: Plugin, toolbar: PluginToolbar)
 	local appToolbar = Toolbar.new(plugin, toolbar, Constants.CompactToolbarButton)
 
-	if StudioMode.isClientPlayMode() then
+	if StudioMode.isPlaytestMode() then
 		tryMountApps(plugin, appToolbar, {
 			"Viewport",
 			"CaptureUI",

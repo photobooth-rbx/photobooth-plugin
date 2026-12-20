@@ -162,7 +162,7 @@ end
 -- Public
 
 function Screenshot.isCapturingEnabled()
-	return StudioMode.isEditMode() or StudioMode.isClientPlayMode()
+	return StudioMode.isEditMode() or StudioMode.isPlaytestMode()
 end
 
 function Screenshot.calculateScaleOSAsync()
