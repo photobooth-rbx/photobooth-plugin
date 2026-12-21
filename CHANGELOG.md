@@ -5,6 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Draw Lucide icons from the 48px sheet at their display size so they stay sharp on scaled displays.
 - Upload images with `AssetService:CreatePlatformContentAsync`.
 - Remove the standalone uploader plugin.
+- Fix mesh part default name to support the new obj exporter.
 
 ### [2.12.1] - 2026/11/04
 - Fix swapping between auto capture targets with orthographic projection type turned on.
