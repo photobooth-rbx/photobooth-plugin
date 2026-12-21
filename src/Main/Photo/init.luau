@@ -169,7 +169,7 @@ function Photo.export(imgs: { EditableImage }, parent: Instance?)
 	local results = {}
 
 	for i, img in imgs do
-		local name = `{DateTime.now():ToIsoDate()}_{i}`
+		local name = `{(DateTime.now():ToIsoDate():gsub(":", "-"))}_{i}`
 		local meshPart = Photo.getQuadMeshPart()
 		meshPart.Name = name
 		meshPart.TextureContent = Content.fromObject(img)

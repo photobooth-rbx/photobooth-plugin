@@ -78,7 +78,7 @@ validate()
 
 local expect = Photobooth.reversible(function()
 	local results = capture()
-	results.Name = DateTime.now():ToIsoDate()
+	results.Name = (DateTime.now():ToIsoDate():gsub(":", "-"))
 	results.Archivable = false
 	results.Parent = StarterGui
 end)
