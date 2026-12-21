@@ -7,6 +7,7 @@ local Recipe = require(script.Parent.Captures.Recipe)
 
 local KEY_PREFIX = "egomoose_photobooth_deferred"
 local REGISTRY_KEY = `{KEY_PREFIX}_sessions`
+local INDEX_KEY = `{KEY_PREFIX}_keys`
 
 local HEARTBEAT_INTERVAL = 2
 local POLL_INTERVAL = 1
@@ -61,6 +62,9 @@ local activeEditSessionId: string? = nil
 local activeClientId: string? = nil
 local sessionScaleOS: Vector2? = nil
 
+local pendingClients: { [string]: true } = {}
+local indexedKeys: { [string]: true } = {}
+
 local placeholders: { [string]: Instance } = {}
 local placements: { [string]: Placement } = {}
 local isPlacementWriteScheduled = false
@@ -74,6 +78,29 @@ end
 
 local function setSetting(key: string, value: any)
 	(activePlugin :: Plugin):SetSetting(key, value)
+end
+
+local function readIndex(): { [string]: true }
+	local index = getSetting(INDEX_KEY)
+	return if type(index) == "table" then index else {}
+end
+
+local function storeValue(key: string, value: any)
+	if value ~= nil and not indexedKeys[key] then
+		local index = readIndex()
+		index[key] = true
+		setSetting(INDEX_KEY, index)
+		indexedKeys[key] = true
+	end
+
+	setSetting(key, value)
+
+	if value == nil then
+		local index = readIndex()
+		index[key] = nil
+		setSetting(INDEX_KEY, if next(index) then index else nil)
+		indexedKeys[key] = nil
+	end
 end
 
 local function getProcessEpoch()
@@ -131,7 +158,7 @@ local function removeEditSession(editSessionId: string)
 	local registry = readRegistry()
 	registry[editSessionId] = nil
 	setSetting(REGISTRY_KEY, if next(registry) then registry else nil)
-	setSetting(getPlayKey(editSessionId), nil)
+	storeValue(getPlayKey(editSessionId), nil)
 end
 
 local function findEditSession(): (string?, SessionEntry?, string?)
@@ -220,7 +247,7 @@ local function flushClient(clientId: string, onFlush: ({ FlushedCapture }) -> ()
 			end
 		end
 
-		setSetting(queueKey, if #queue > 0 then queue else nil)
+		storeValue(queueKey, if #queue > 0 then queue else nil)
 	end
 
 	if #flushed > 0 then
@@ -257,7 +284,7 @@ local function writePlacements(clientId: string)
 			entry.detached = placement.path == nil
 		end
 	end
-	setSetting(getQueueKey(clientId), queue)
+	storeValue(getQueueKey(clientId), queue)
 end
 
 local function refreshPlacement(id: string)
@@ -284,6 +311,29 @@ local function refreshPlacement(id: string)
 	end
 end
 
+local function collectStorageKeys(): { [string]: true }
+	local keys: { [string]: true } = {
+		[REGISTRY_KEY] = true,
+		[INDEX_KEY] = true,
+	}
+
+	for key in readIndex() do
+		keys[key] = true
+	end
+
+	for sessionId in readRegistry() do
+		local playKey = getPlayKey(sessionId)
+		keys[playKey] = true
+
+		local record = getSetting(playKey)
+		if type(record) == "table" and type(record.clientId) == "string" then
+			keys[getQueueKey(record.clientId)] = true
+		end
+	end
+
+	return keys
+end
+
 local function writePlayRecord(editSessionId: string, clientId: string, ended: boolean)
 	local record: PlayRecord = {
 		clientId = clientId,
@@ -291,7 +341,7 @@ local function writePlayRecord(editSessionId: string, clientId: string, ended: b
 		ended = ended,
 	}
 
-	setSetting(getPlayKey(editSessionId), record)
+	storeValue(getPlayKey(editSessionId), record)
 end
 
 -- Public
@@ -318,7 +368,6 @@ function DeferredCaptures.startEdit(plugin: Plugin, onFlush: ({ FlushedCapture }
 	end)
 
 	task.spawn(function()
-		local pendingClients: { [string]: true } = {}
 		local flushedClients: { [string]: true } = {}
 
 		while activeEditSessionId == editSessionId do
@@ -397,7 +446,7 @@ function DeferredCaptures.enqueue(recipe: Recipe.Recipe): PendingCapture
 
 	local queue = readQueue(clientId)
 	table.insert(queue, { id = id, recipe = recipe:serialize() })
-	setSetting(getQueueKey(clientId), queue)
+	storeValue(getQueueKey(clientId), queue)
 
 	if not hasAnnouncedDeferral then
 		hasAnnouncedDeferral = true
@@ -423,6 +472,74 @@ function DeferredCaptures.trackPlaceholder(pending: PendingCapture, placeholder:
 	end)
 
 	refreshPlacement(id)
+end
+
+function DeferredCaptures.getStorageSize(): number
+	if not activePlugin then
+		return 0
+	end
+
+	local total = 0
+	for key in collectStorageKeys() do
+		local value = getSetting(key)
+		if value ~= nil then
+			total += #key + #HttpService:JSONEncode(value)
+		end
+	end
+	return total
+end
+
+function DeferredCaptures.clearStorage()
+	if not activePlugin then
+		return
+	end
+
+	local now = os.time()
+	local liveRegistry: { [string]: SessionEntry } = {}
+	local keep: { [string]: true } = {}
+
+	for sessionId, entry in readRegistry() do
+		if
+			type(entry) == "table"
+			and type(entry.heartbeat) == "number"
+			and now - entry.heartbeat <= EDIT_STALE_TIME
+		then
+			liveRegistry[sessionId] = entry
+
+			local playKey = getPlayKey(sessionId)
+			keep[playKey] = true
+
+			local record = getSetting(playKey)
+			if type(record) == "table" and type(record.clientId) == "string" then
+				keep[getQueueKey(record.clientId)] = true
+			end
+		end
+	end
+
+	if activeEditSessionId then
+		keep[getPlayKey(activeEditSessionId)] = true
+	end
+
+	for clientId in pendingClients do
+		keep[getQueueKey(clientId)] = true
+	end
+
+	for key in collectStorageKeys() do
+		if not keep[key] then
+			setSetting(key, nil)
+		end
+	end
+
+	local index: { [string]: true } = {}
+	for key in keep do
+		if getSetting(key) ~= nil then
+			index[key] = true
+		end
+	end
+
+	table.clear(indexedKeys)
+	setSetting(INDEX_KEY, if next(index) then index else nil)
+	setSetting(REGISTRY_KEY, if next(liveRegistry) then liveRegistry else nil)
 end
 
 --
