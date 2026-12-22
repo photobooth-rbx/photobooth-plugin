@@ -3,7 +3,6 @@ local Wally = require(script.Wally)
 local Binding = require(script.Binding)
 
 local RenderRect = require(script.Helpers.RenderRect)
-local Reversible = require(script.Helpers.Reversible)
 local CachelessRequire = require(script.Helpers.CachelessRequire)
 
 local Bindings = {}
@@ -19,7 +18,6 @@ export type RequestRectOptions = Types.RequestRectOptions
 -- Public
 
 Bindings.rect = RenderRect
-Bindings.reversible = Reversible.wrap
 
 function Bindings.execute(script: LuaSourceContainer)
 	assert(game:GetService("CoreGui"), "This should only be run in the command line.")

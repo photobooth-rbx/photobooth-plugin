@@ -99,6 +99,7 @@ local function freezeEmitters()
 		["Smoke"] = { TimeScale = 0 },
 		["Sparkles"] = { TimeScale = 0 },
 		["ParticleEmitter"] = { TimeScale = 0 },
+		["Explosion"] = { TimeScale = 0 },
 
 		["Terrain"] = { WaterWaveSpeed = 0 },
 	}
@@ -125,6 +126,26 @@ local function freezeEmitters()
 	end)
 end
 
+local function pauseSimulation()
+	if RunService.RunState ~= Enum.RunState.Running then
+		return function() end
+	end
+
+	local success, err: string? = pcall(function()
+		RunService:Pause()
+	end)
+	if not success then
+		warn(`Photobooth: Failed to pause the playtest for capture. {err}`)
+		return function() end
+	end
+
+	return SceneControl.once(function()
+		if RunService.RunState == Enum.RunState.Paused then
+			RunService:Run()
+		end
+	end)
+end
+
 -- Public
 
 function SceneControl.once<T..., U...>(callback: (T...) -> U...)
@@ -135,25 +156,6 @@ function SceneControl.once<T..., U...>(callback: (T...) -> U...)
 			return callback(...)
 		end
 	end
-end
-
-function SceneControl.cleanupOnError(trove: Trove.Trove)
-	local isComplete = false
-
-	local function markComplete()
-		isComplete = true
-	end
-
-	local function addImage(editImage: EditableImage)
-		trove:Add(function()
-			if not isComplete then
-				editImage:Destroy()
-			end
-		end)
-		return editImage
-	end
-
-	return addImage, markComplete
 end
 
 function SceneControl.setProperties(instance: Instance, properties: { [string]: any })
@@ -180,6 +182,7 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	if isViewport then
 		trove:Add(freezeEmitters())
 	end
+	trove:Add(pauseSimulation())
 
 	local success, err: string? = pcall(callback)
 	trove:Destroy()

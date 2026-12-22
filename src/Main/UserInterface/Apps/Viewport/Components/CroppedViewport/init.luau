@@ -52,9 +52,6 @@ local ALIGN_BUTTONS_WIDTH = 116
 local MIN_CAPTURE_HEIGHT = math.max(GRABBERS.Length * 3, ALIGN_BUTTONS_HEIGHT)
 local MIN_CAPTURE_WIDTH = math.max(MIN_CAPTURE_HEIGHT, ACTION_BAR.Width, ALIGN_BUTTONS_WIDTH)
 
-local MAX_CAPTURE_HEIGHT = Constants.MaxCaptureRectSize.Y
-local MAX_CAPTURE_WIDTH = Constants.MaxCaptureRectSize.X
-
 export type DesiredCrop = {
 	centerScale: Vector2,
 	size: Vector2,
@@ -107,8 +104,10 @@ local function clampRect(
 		boundMaxY = boundMinY
 	end
 
-	local maxWidth = math.min(MAX_CAPTURE_WIDTH * scaleOS.X, boundMaxX - boundMinX)
-	local maxHeight = math.min(MAX_CAPTURE_HEIGHT * scaleOS.Y, boundMaxY - boundMinY)
+	local maxCaptureSize = Constants.MaxEditModeCaptureRectSize
+
+	local maxWidth = math.min(maxCaptureSize.X * scaleOS.X, boundMaxX - boundMinX)
+	local maxHeight = math.min(maxCaptureSize.Y * scaleOS.Y, boundMaxY - boundMinY)
 
 	local minWidth = 0
 	local minHeight = 0
@@ -186,7 +185,8 @@ end
 local function useScaledViewportRect(viewportRect: Rect, scaleOS: Vector2)
 	local getScaledViewportRect = React.useCallback(function()
 		local viewportSize = Vector2.new(viewportRect.Width, viewportRect.Height)
-		return RenderRect.fromAbs(viewportRect.Min * scaleOS, viewportSize * scaleOS)
+		local screenPosition = RenderRect.toScreenPosition(viewportRect.Min)
+		return RenderRect.fromAbs(screenPosition * scaleOS, viewportSize * scaleOS)
 	end, { viewportRect, scaleOS } :: { any })
 
 	local scaledViewportRect, setScaledViewportRect = React.useState(getScaledViewportRect())

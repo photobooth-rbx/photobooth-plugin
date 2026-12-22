@@ -5,6 +5,7 @@ local LucideIcon = require(pluginRoot.Main.UserInterface.Helpers.LucideIcon)
 local React = require(pluginRoot.Packages.React)
 
 local Screenshot = require(pluginRoot.Main.Photo.Captures.Screenshot)
+local DeferredCaptures = require(pluginRoot.Main.Photo.DeferredCaptures)
 local Captures = require(pluginRoot.Main.Photo.Captures)
 
 local StateManager = require(pluginRoot.Main.StateManager)
@@ -15,6 +16,7 @@ local Hooks = require(uiRoot.Hooks)
 local FORCE_EXPANDED_GROUPS = true
 
 local REFRESH_ICON = LucideIcon.get("refresh-cw", 16)
+local CLEAR_ICON = LucideIcon.get("trash", 16)
 
 local function useDropdown(arr: { string })
 	local dropdownItems = Hooks.useConstant(function()
@@ -64,7 +66,7 @@ local function ScaleOSComponent(props: { Disabled: boolean?, LayoutOrder: number
 				if not props.Disabled and not isRefreshing then
 					setIsRefreshing(true)
 					updateTemporaryState(function(state)
-						state.scaleOS = Screenshot.calculateScaleOS()
+						state.scaleOS = Screenshot.calculateScaleOSAsync()
 						return state
 					end)
 					setIsRefreshing(false)
@@ -104,7 +106,95 @@ local function ScaleOSComponent(props: { Disabled: boolean?, LayoutOrder: number
 	})
 end
 
+local function formatBytes(bytes: number)
+	if bytes < 1024 then
+		return `{bytes} B`
+	elseif bytes < 1024 * 1024 then
+		return string.format("%.1f KB", bytes / 1024)
+	end
+	return string.format("%.2f MB", bytes / (1024 * 1024))
+end
+
+local function PlaytestStorageComponent(props: {
+	StorageVersion: number,
+	OnClear: () -> (),
+	Disabled: boolean?,
+	LayoutOrder: number?,
+})
+	local theme = StudioComponents.useTheme()
+
+	local storageSize, setStorageSize = React.useState(0)
+	local clearHovered, setClearHovered = React.useState(false)
+
+	React.useEffect(function()
+		setStorageSize(DeferredCaptures.getStorageSize())
+	end, { props.StorageVersion })
+
+	if props.Disabled then
+		clearHovered = false
+	end
+
+	return React.createElement(StudioProperties.PropertyLine, {
+		FieldName = "Playtest Storage",
+
+		Interface = React.createElement("ImageButton", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+
+			[React.Event.InputBegan] = function(_, input)
+				if input.UserInputType == Enum.UserInputType.MouseMovement then
+					setClearHovered(true)
+				end
+			end,
+			[React.Event.InputEnded] = function(_, input)
+				if input.UserInputType == Enum.UserInputType.MouseMovement then
+					setClearHovered(false)
+				end
+			end,
+
+			[React.Event.Activated] = function()
+				if not props.Disabled then
+					props.OnClear()
+				end
+			end,
+		}, {
+			Padding = React.createElement("UIPadding", {
+				PaddingLeft = UDim.new(0, 4),
+				PaddingRight = UDim.new(0, 4),
+			}),
+
+			Label = React.createElement(StudioComponents.Label, {
+				Disabled = true,
+				Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = formatBytes(storageSize),
+			}),
+			Clear = React.createElement("ImageLabel", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(CLEAR_ICON.Size.X, CLEAR_ICON.Size.Y),
+				BackgroundTransparency = 1,
+				ImageRectOffset = CLEAR_ICON.ImageRectOffset,
+				ImageRectSize = CLEAR_ICON.ImageRectSize,
+				Image = CLEAR_ICON.Url,
+				ImageColor3 = theme:GetColor(
+					Enum.StudioStyleGuideColor.MainText,
+					if not clearHovered
+						then Enum.StudioStyleGuideModifier.Disabled
+						else Enum.StudioStyleGuideModifier.Default
+				),
+			}),
+		}) :: React.ReactNode,
+
+		Disabled = props.Disabled,
+		LayoutOrder = props.LayoutOrder,
+	})
+end
+
 export type Props = {
+	PlaytestStorageVersion: number,
+	OnClearPlaytestStorage: () -> (),
+
 	Disabled: boolean?,
 }
 
@@ -299,6 +389,13 @@ local function SettingsPanel(props: Props)
 
 				Disabled = props.Disabled,
 				LayoutOrder = 1,
+			}),
+			PlaytestStorage = React.createElement(PlaytestStorageComponent, {
+				StorageVersion = props.PlaytestStorageVersion,
+				OnClear = props.OnClearPlaytestStorage,
+
+				Disabled = props.Disabled,
+				LayoutOrder = 2,
 			}),
 		}),
 	})

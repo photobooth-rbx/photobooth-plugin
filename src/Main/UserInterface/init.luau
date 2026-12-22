@@ -1,4 +1,5 @@
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Constants = require(pluginRoot.Constants)
 
 local Toolbar = require(script.Helpers.Toolbar)
@@ -18,13 +19,20 @@ end
 function UserInterface.mountApps(plugin: Plugin, toolbar: PluginToolbar)
 	local appToolbar = Toolbar.new(plugin, toolbar, Constants.CompactToolbarButton)
 
-	tryMountApps(plugin, appToolbar, {
-		"Viewport",
-		"CaptureUI",
-		"Gallery",
-		"AutoCapture",
-		"PostProcessing",
-	})
+	if StudioMode.isPlaytestMode() then
+		tryMountApps(plugin, appToolbar, {
+			"Viewport",
+			"CaptureUI",
+		})
+	else
+		tryMountApps(plugin, appToolbar, {
+			"Viewport",
+			"CaptureUI",
+			"Gallery",
+			"AutoCapture",
+			"PostProcessing",
+		})
+	end
 end
 
 return UserInterface

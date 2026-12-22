@@ -9,7 +9,7 @@ local UIBounds = require(photoRoot.Tools.UIBounds)
 local UIHider = require(photoRoot.Tools.UIHider)
 
 local capturesRoot = script:FindFirstAncestor("Captures")
-local Composers = require(capturesRoot.Composers)
+local Recipe = require(capturesRoot.Recipe)
 
 local function operation(options: Types.CaptureUIOptions, trove: Trove.Trove)
 	local uiBounds = UIBounds.new(options.subject, options.scale or Vector2.new(1, 1))
@@ -28,33 +28,28 @@ local function operation(options: Types.CaptureUIOptions, trove: Trove.Trove)
 	local isEmulator, undoEmulator = SceneControl.emulatorEnforcement()
 	trove:Add(undoEmulator)
 
+	local recipe = Recipe.new()
+	trove:Add(function()
+		recipe:Destroy()
+	end)
+
 	uiBounds:SetColor(Color3.new(1, 1, 1))
 	SceneControl.yieldUntilNextFrame()
-	local onWhite = Screenshot.rect(targetRect, isFullscreen, isEmulator)
-	trove:Add(function()
-		onWhite:Destroy()
-	end)
+	local onWhite = recipe:capture(targetRect, isFullscreen, isEmulator)
 
 	uiBounds:SetColor(Color3.new(0, 0, 0))
 	SceneControl.yieldUntilNextFrame()
-	local onBlack = Screenshot.rect(targetRect, isFullscreen, isEmulator)
-	trove:Add(function()
-		onBlack:Destroy()
-	end)
+	local onBlack = recipe:capture(targetRect, isFullscreen, isEmulator)
 
 	undoEmulator()
 
 	local colorCorrection = Instance.new("ColorCorrectionEffect")
 	trove:Add(colorCorrection)
 
-	local errorWatch, markComplete = SceneControl.cleanupOnError(trove)
-	local capture = errorWatch(Composers.reverseBlend(onWhite, onBlack, nil, nil, nil, nil, colorCorrection))
-	if options.alphaBleed then
-		Composers.alphaBleed(capture)
-	end
+	recipe:reverseBlend({ onWhite = onWhite, onBlack = onBlack }, colorCorrection)
+	recipe:setAlphaBleed(options.alphaBleed)
 
-	markComplete()
-	return capture
+	return recipe
 end
 
 return operation

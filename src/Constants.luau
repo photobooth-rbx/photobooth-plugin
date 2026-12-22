@@ -7,7 +7,7 @@ return {
 
 	TileHighResImagesEnabled = true,
 	TileHighResImagesSize = { X = 1024, Y = 1024 },
-	MaxCaptureRectSize = { X = 2048, Y = 2048 },
+	MaxEditModeCaptureRectSize = { X = 2048, Y = 2048 },
 
 	GalleryImageControlsEnabled = true,
 

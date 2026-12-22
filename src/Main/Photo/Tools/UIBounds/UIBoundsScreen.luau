@@ -1,8 +1,10 @@
+local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local RenderRect = require(pluginRoot.Main.Bindings.Interface.Helpers.RenderRect)
 local StateManager = require(pluginRoot.Main.StateManager)
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 
 local ALWAYS_CLIPPED = true
 local ALWAYS_CLIP_TEXT = true
@@ -30,13 +32,20 @@ export type UIBounds = typeof(setmetatable(
 
 -- Constructors
 
+local function getScreenParent(): Instance
+	if StudioMode.isPlaytestMode() then
+		return (Players.LocalPlayer :: Player):WaitForChild("PlayerGui")
+	end
+	return StarterGui
+end
+
 function UIBoundsClass.new(subject: GuiObject, scale: Vector2): UIBounds
 	local self = setmetatable({}, UIBoundsClass) :: UIBounds
 
 	self.scale = scale
 	self.subject = subject
 
-	self.screenGui = self:_createSurface(StarterGui)
+	self.screenGui = self:_createSurface(getScreenParent())
 	self.backgroundFrame, self.aabbFrame = self:_createBackgroundFrame(subject)
 	self.backgroundFrame.Parent = self.screenGui
 
@@ -268,6 +277,9 @@ function UIBoundsClass._createBackgroundFrame(self: UIBounds, subject: GuiObject
 	end
 
 	local subjectCopy = subject:Clone()
+	for _, baseScript in subjectCopy:QueryDescendants("BaseScript") do
+		baseScript:Destroy()
+	end
 	subjectCopy.AnchorPoint = Vector2.zero
 	subjectCopy.Size = UDim2.fromOffset(subjectRect.Width, subjectRect.Height)
 	subjectCopy.Rotation = subject.AbsoluteRotation
@@ -283,7 +295,8 @@ function UIBoundsClass.GetRect(self: UIBounds)
 	-- aabbFrame's absolute geometry is in on-screen (viewport) pixels and already includes
 	-- the UIScale; convert to captured-screenshot pixels by applying the OS scale.
 	local scaleOS = StateManager.temporary:get().scaleOS
-	return RenderRect.fromAbs(self.aabbFrame.AbsolutePosition * scaleOS, self.aabbFrame.AbsoluteSize * scaleOS)
+	local screenPosition = RenderRect.toScreenPosition(self.aabbFrame.AbsolutePosition)
+	return RenderRect.fromAbs(screenPosition * scaleOS, self.aabbFrame.AbsoluteSize * scaleOS)
 end
 
 function UIBoundsClass.SetColor(self: UIBounds, color: Color3)

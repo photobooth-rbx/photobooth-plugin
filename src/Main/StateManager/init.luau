@@ -2,6 +2,7 @@ local EncodingService = game:GetService("EncodingService")
 
 local pluginRoot = script:FindFirstAncestor("PluginRoot")
 local ObservableValue = require(pluginRoot.Utilities.ObservableValue)
+local StudioMode = require(pluginRoot.Utilities.StudioMode)
 local Bufferize = require(pluginRoot.Packages.Bufferize)
 
 local SaveVersions = require(script.SaveVersions)
@@ -29,6 +30,21 @@ State.postProcessingPresets = ObservableValue.new(defaultSave.postProcessingPres
 
 State.temporary = ObservableValue.new(table.clone(DEFAULT_TEMPORARY))
 
+local function save(plugin: Plugin)
+	if not SAVING_ENABLED then
+		plugin:SetSetting(PLUGIN_SAVED_KEY, nil)
+		return
+	end
+
+	local pluginSave = SaveVersions.save({
+		settings = State.settings:get(),
+		postProcessingPresets = State.postProcessingPresets:get(),
+	})
+
+	local encoded = EncodingService:Base64Encode(Bufferize.encode(pluginSave))
+	plugin:SetSetting(PLUGIN_SAVED_KEY, buffer.tostring(encoded))
+end
+
 function State.initPluginSaving(plugin: Plugin)
 	local _success, _err: string? = pcall(function()
 		local pluginSave = plugin:GetSetting(PLUGIN_SAVED_KEY) :: string?
@@ -44,19 +60,28 @@ function State.initPluginSaving(plugin: Plugin)
 		end
 	end)
 
-	plugin.Unloading:Connect(function()
-		if not SAVING_ENABLED then
-			plugin:SetSetting(PLUGIN_SAVED_KEY, nil)
-			return
+	if StudioMode.isPlaytestMode() then
+		return
+	end
+
+	local isSaveScheduled = false
+	local function scheduleSave()
+		if not isSaveScheduled then
+			isSaveScheduled = true
+			task.defer(function()
+				isSaveScheduled = false
+				save(plugin)
+			end)
 		end
+	end
 
-		local pluginSave = SaveVersions.save({
-			settings = State.settings:get(),
-			postProcessingPresets = State.postProcessingPresets:get(),
-		})
+	local settingsConnection = State.settings:onChanged(scheduleSave)
+	local presetsConnection = State.postProcessingPresets:onChanged(scheduleSave)
 
-		local encoded = EncodingService:Base64Encode(Bufferize.encode(pluginSave))
-		plugin:SetSetting(PLUGIN_SAVED_KEY, buffer.tostring(encoded))
+	plugin.Unloading:Connect(function()
+		settingsConnection:Disconnect()
+		presetsConnection:Disconnect()
+		save(plugin)
 	end)
 end
 

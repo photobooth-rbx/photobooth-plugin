@@ -10,9 +10,11 @@ local Constants = require(pluginRoot.Constants)
 local Wally = require(pluginRoot.Wally)
 
 local StateManager = require(pluginRoot.Main.StateManager)
+local DeferredCaptures = require(pluginRoot.Main.Photo.DeferredCaptures)
 
 local uiRoot = script:FindFirstAncestor("UserInterface")
 local Hooks = require(uiRoot.Hooks)
+local ConfirmDialog = require(uiRoot.Components.ConfirmDialog)
 
 local SettingsPanel = require(script.SettingsPanel)
 
@@ -42,6 +44,10 @@ local function ConfigurationWindow(props: Props)
 	local isLocalPlugin = Hooks.useIsLocalPlugin()
 
 	local scrollTransparency, setScrollTransparency = useScrollTransparency(1)
+
+	local isConfirmingClear, setIsConfirmingClear = React.useState(false)
+	local storageVersion, setStorageVersion = React.useState(0)
+	local isDisabled = props.Disabled or isConfirmingClear
 
 	local isExperimentalMode = StateManager.temporary:useSpecific()(function(state)
 		return state.isExperimentalMode
@@ -118,7 +124,7 @@ local function ConfigurationWindow(props: Props)
 				GradientColor = theme:GetColor(Enum.StudioStyleGuideColor.MainBackground),
 				GradientHeight = 8,
 
-				Disabled = props.Disabled,
+				Disabled = isDisabled,
 			}, {
 				UILayout = React.createElement("UIListLayout", {
 					FillDirection = Enum.FillDirection.Vertical,
@@ -133,7 +139,12 @@ local function ConfigurationWindow(props: Props)
 				}),
 
 				Panel = React.createElement(SettingsPanel, {
-					Disabled = props.Disabled,
+					PlaytestStorageVersion = storageVersion,
+					OnClearPlaytestStorage = function()
+						setIsConfirmingClear(true)
+					end,
+
+					Disabled = isDisabled,
 				}),
 			}),
 		}),
@@ -161,7 +172,40 @@ local function ConfigurationWindow(props: Props)
 			Size = UDim2.fromOffset(80, 28),
 			Text = "Confirm",
 			OnActivated = props.OnConfirm,
-			Disabled = props.Disabled,
+			Disabled = isDisabled,
+		}),
+		Overlay = isConfirmingClear and React.createElement("ImageButton", {
+			BorderSizePixel = 0,
+			BackgroundTransparency = 0.7,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			Position = UDim2.fromOffset(-4, -4),
+			Size = UDim2.new(1, 8, 1, 8),
+			AutoButtonColor = false,
+			Image = "",
+			ZIndex = 10,
+		}, {
+			ConfirmDialog = React.createElement(ConfirmDialog, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(220, 130),
+
+				RichText = true,
+				Message = "<b>Clear playtest storage?</b>\n\nThis deletes leftover playtest capture data. "
+					.. "Captures from playtests still running are kept.",
+				ConfirmText = "Clear",
+
+				OnConfirm = function()
+					setIsConfirmingClear(false)
+					DeferredCaptures.clearStorage()
+					setStorageVersion(storageVersion + 1)
+				end,
+
+				OnCancel = function()
+					setIsConfirmingClear(false)
+				end,
+
+				Disabled = props.Disabled,
+			}),
 		}),
 	})
 end
