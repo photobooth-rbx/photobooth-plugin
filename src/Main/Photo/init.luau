@@ -35,7 +35,11 @@ local function createIsCapturingTrove()
 		end)
 	end)
 
-	return trove
+	local destroyTrove = SceneControl.addUnloadCleanup(function()
+		trove:Destroy()
+	end)
+
+	return trove, destroyTrove
 end
 
 local quadFuture: Future.Future<MeshPart>
@@ -93,7 +97,7 @@ function Photo.captureUI(options: Types.CaptureUIOptions)
 	local processor = Captures.UserInterface.Processors[options.type]
 
 	local results: { DeferredCaptures.CaptureResult }
-	local trove = createIsCapturingTrove()
+	local trove, destroyTrove = createIsCapturingTrove()
 	local success, err = SceneControl.freeze(false, function()
 		if options.delay and options.delay > 0 then
 			task.wait(options.delay)
@@ -101,7 +105,7 @@ function Photo.captureUI(options: Types.CaptureUIOptions)
 		results = processor(options, trove)
 	end)
 
-	trove:Destroy()
+	destroyTrove()
 
 	if not success then
 		if err then
@@ -125,7 +129,7 @@ function Photo.captureViewport(options: Types.CaptureViewportOptions)
 	}, options)
 
 	-- create capture trove before the delay to lock out racing capture attempts
-	local trove = createIsCapturingTrove()
+	local trove, destroyTrove = createIsCapturingTrove()
 	local processor = Captures.Viewport.Processors[options.type]
 
 	if options.delay and options.delay > 0 then
@@ -143,7 +147,7 @@ function Photo.captureViewport(options: Types.CaptureViewportOptions)
 		results = processor(options, isFullscreen, trove)
 	end)
 
-	trove:Destroy()
+	destroyTrove()
 
 	if not success then
 		if err then

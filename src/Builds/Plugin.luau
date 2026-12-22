@@ -129,6 +129,12 @@ function Plugin.build(plugin: Plugin)
 	-- load the modules after the state has been setup
 	local UserInterface = require(pluginRoot.Main.UserInterface)
 	local Bindings = require(pluginRoot.Main.Bindings)
+	local SceneControl = require(pluginRoot.Main.Photo.SceneControl)
+
+	--- (hopefully) puts the place back the way it was if the plugin unloads in the middle of a capture
+	plugin.Unloading:Connect(function()
+		SceneControl.runUnloadCleanups()
+	end)
 
 	if not StudioMode.isPlaytestMode() then
 		task.spawn(function()

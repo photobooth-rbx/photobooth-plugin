@@ -39,35 +39,48 @@ local function hideWorkspace(callback: () -> ())
 
 	local recording = ChangeHistoryService:TryBeginRecording("AutoCapture", "Auto Capture")
 
-	local hidden = {}
-	local children = workspace:GetChildren()
-	for _, child in children do
-		if child ~= camera and child ~= terrain then
-			table.insert(hidden, {
-				instance = child,
-				archivable = child.Archivable,
-			})
+	local hidden: {{instance: Instance, archivable: boolean}} = {}
 
-			child.Archivable = false
-			child.Parent = nil
+	local restore = SceneControl.addUnloadCleanup(function()
+		local failedNames = {}
+		for _, entry in hidden do
+			local restored = pcall(function()
+				--- Parent goes before Archivable so that the re-add isnt recorded, if it were, undoing it would
+				--- ^^delete the child.
+				entry.instance.Parent = workspace
+				entry.instance.Archivable = entry.archivable
+			end)
+			if not restored then
+				table.insert(failedNames, entry.instance.Name)
+			end
 		end
-	end
 
-	local ok, err: string? = pcall(function()
+		if #failedNames > 0 then
+			warn(`Photobooth: Auto Capture could not restore these to Workspace: {table.concat(failedNames, ", ")}`)
+		end
+
+		if recording and ChangeHistoryService:IsRecordingInProgress(recording) then
+			ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+		end
+	end)
+
+	local ok, err: unknown = pcall(function()
+		for _, child in workspace:GetChildren() do
+			if child ~= camera and child ~= terrain then
+				table.insert(hidden, {
+					instance = child,
+					archivable = child.Archivable,
+				})
+
+				child.Archivable = false
+				child.Parent = nil
+			end
+		end
+
 		callback()
 	end)
 
-	for _, entry in hidden do
-		entry.instance.Parent = workspace
-		entry.instance.Archivable = entry.archivable
-	end
-
-	if recording then
-		ChangeHistoryService:FinishRecording(
-			recording,
-			if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
-		)
-	end
+	restore()
 
 	if not ok then
 		error(err, 0)
@@ -121,10 +134,10 @@ local function appComponent(props: { ScaleOS: Vector2, Origin: Vector3 })
 
 	return React.createElement(React.Fragment, nil, {
 		Widget = React.createElement(Widget, {
-			OnCapture = function()
+			OnCapture = function(): string?
 				cancelledRef.current = false
 
-				local success, err: string? = pcall(function()
+				local success, err: unknown = pcall(function()
 					hideWorkspace(function()
 						local focusedPV = controller:getFocusedPVInstance()
 						if focusedPV then
@@ -142,16 +155,17 @@ local function appComponent(props: { ScaleOS: Vector2, Origin: Vector3 })
 				end)
 
 				if not success then
-					warn(err)
-					return err
+					local msg = tostring(err)
+					warn(msg)
+					return msg
 				end
 
 				return nil
 			end,
-			OnCaptureAll = function()
+			OnCaptureAll = function(): string?
 				cancelledRef.current = false
 
-				local success, err: string? = pcall(function()
+				local success, err: unknown = pcall(function()
 					hideWorkspace(function()
 						local folder = Instance.new("Folder")
 						local prevFocusedPV = controller:getFocusedPVInstance()
@@ -191,8 +205,9 @@ local function appComponent(props: { ScaleOS: Vector2, Origin: Vector3 })
 				end)
 
 				if not success then
-					warn(err)
-					return err
+					local msg = tostring(err)
+					warn(msg)
+					return msg
 				end
 
 				return nil

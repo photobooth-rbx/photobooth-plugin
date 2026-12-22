@@ -84,7 +84,8 @@ local function capture()
 	local prevCharacterParent = character and character.Parent
 
 	camera.CameraType = Enum.CameraType.Scriptable
-	folder.Parent = nil
+	---@FitToFrame
+	folder.Parent = ServerStorage
 	if character then
 		character.Parent = nil
 	end

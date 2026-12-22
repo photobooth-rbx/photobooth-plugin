@@ -24,6 +24,7 @@ local function operation(options: Types.CaptureViewportOptions, isFullscreen: bo
 	end)
 
 	trove:Add(SceneControl.hideScreenUI())
+	--- WARN: Must happen before hideColorCorrections(): it makes the effects non-archivable, and Clone() returns nil for those.
 	local colorCorrection = trove:Add(SceneControl.getAppliedColorCorrectionCopy())
 	local undoColorCorrection = trove:Add(SceneControl.hideColorCorrections())
 

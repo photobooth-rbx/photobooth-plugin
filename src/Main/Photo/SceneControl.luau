@@ -12,7 +12,7 @@ local UIHider = require(photoRoot.Tools.UIHider)
 local SPATIAL_EFFECT_HIDDEN_PROPERTIES: { [string]: { [string]: any } } = {
 	["BloomEffect"] = { Intensity = 0 },
 }
-
+local _unloadCleanups: { () -> () } = {}
 local SceneControl = {}
 
 -- Private
@@ -52,6 +52,34 @@ local function isSpatialEffectVisible(effect: PostEffect)
 	end
 	return false
 end
+
+const function hideDetached(instance: Instance)
+	--- Archivable goes first so that the removal isnt recorded
+	instance.Archivable = false
+	instance.Parent = nil
+end
+
+const function reattach(instance: Instance, parent: Instance, archivable: boolean)
+	local success = pcall(function()
+		--- Parent goes before Archivable so that the re-add isn't recorded
+		instance.Parent = parent
+		instance.Archivable = archivable
+	end)
+
+	if not success then
+		warn(`Photobooth: this  {instance.Name} was not able to be put back into {parent:GetFullName()}`)
+	end
+end
+
+const function detach(instance: Instance): () -> ()
+	local wasArchivable = instance.Archivable
+
+	hideDetached(instance)
+	return function()
+		reattach(instance, instance.parent::Instance, wasArchivable)
+	end
+end
+
 
 local function hideMouse()
 	local trove = Trove.new()
@@ -158,6 +186,35 @@ function SceneControl.once<T..., U...>(callback: (T...) -> U...)
 	end
 end
 
+
+--- Registers a cleanup that plugin unloading will run if nothing else has though I would perfer the plugin runs it. 
+--- @return () -> () -> function that simply runs the cleanup and unregisters it
+function SceneControl.addUnloadCleanup(cleanup: () -> ()): () -> ()
+	local hasRun = false
+	local function run()
+		if hasRun then return end
+		hasRun = true
+
+		if table.find(_unloadCleanups, run) then
+			table.remove(_unloadCleanups, table.find(_unloadCleanups, run))
+		end
+		cleanup()
+	end
+
+	table.insert(_unloadCleanups, run)
+	return run
+end
+
+function SceneControl.runUnloadCleanups()
+	while #_unloadCleanups > 0 do
+		local run = _unloadCleanups[#_unloadCleanups]
+		local s, err: unknown = pcall(run)
+		if not s then
+			warn(`Photobooth: something went horrid while unloading : {err}`)
+		end
+	end
+end
+
 function SceneControl.setProperties(instance: Instance, properties: { [string]: any })
 	local instanceAny = instance :: any
 
@@ -176,6 +233,9 @@ end
 
 function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	local trove = Trove.new()
+	local destroyTrove = SceneControl.addUnloadCleanup(function()
+		trove:Destroy()
+	end)
 
 	trove:Add(hideMouse())
 	trove:Add(freezeCamera())
@@ -185,7 +245,7 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	trove:Add(pauseSimulation())
 
 	local success, err: string? = pcall(callback)
-	trove:Destroy()
+	destroyTrove()
 	return success, err
 end
 
@@ -224,17 +284,16 @@ function SceneControl.hideScreenUI()
 end
 
 function SceneControl.hideColorCorrections()
-	local effects = {}
+	local reattachCallbacks = {}
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("ColorCorrectionEffect") then
-			table.insert(effects, child)
-			child.Parent = nil
+			table.insert(reattachCallbacks, detach(child))
 		end
 	end
 
 	return SceneControl.once(function()
-		for _, effect in effects do
-			effect.Parent = Lighting
+		for _, reattachEffect in reattachCallbacks do
+			reattachEffect()
 		end
 	end)
 end
@@ -284,14 +343,20 @@ function SceneControl.getAtmosphereHider()
 	local atmospheres = {}
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("Atmosphere") then
-			table.insert(atmospheres, child)
+			table.insert(atmospheres, {
+				instance = child,
+				archivable = child.Archivable,
+			})
 		end
 	end
 
 	return function(hidden: boolean)
-		local parent = if hidden then nil else Lighting
-		for _, atmosphere in atmospheres do
-			atmosphere.Parent = parent
+		for _, entry in atmospheres do
+			if hidden then
+				hideDetached(entry.instance)
+			else
+				reattach(entry.instance, Lighting, entry.archivable)
+			end
 		end
 	end
 end
@@ -308,17 +373,17 @@ function SceneControl.isGradedLightingRequired()
 end
 
 function SceneControl.hideClouds()
-	local clouds = {}
+	local reattachCallbacks = {}
 	for _, child in workspace.Terrain:GetChildren() do
 		if child:IsA("Clouds") then
-			child.Parent = nil
-			table.insert(clouds, child)
+			--child.Parent = nil
+			table.insert(reattachCallbacks, detach(child))
 		end
 	end
 
 	return SceneControl.once(function()
-		for _, cloud in clouds do
-			cloud.Parent = workspace.Terrain
+		for _, reattachClouds in reattachCallbacks do
+			reattachClouds()
 		end
 	end)
 end
@@ -332,11 +397,11 @@ function SceneControl.applyRetroLighting()
 	local exposureCompensation = Lighting.ExposureCompensation
 	Lighting.ExposureCompensation = 0
 
-	local effects = {}
+	local reattachCallbacks = {}
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("ColorGradingEffect") then
-			child.Parent = nil
-			table.insert(effects, child)
+			--child.Parent = nil
+			table.insert(reattachCallbacks, detach(child))
 		end
 	end
 
@@ -351,10 +416,10 @@ function SceneControl.applyRetroLighting()
 
 		Lighting.ExposureCompensation = exposureCompensation
 
-		for _, effect in effects do
-			effect.Parent = Lighting
+		for _, reattachEffect in reattachCallbacks do
+			reattachEffect()
 		end
-
+		
 		retroGrading:Destroy()
 	end)
 end

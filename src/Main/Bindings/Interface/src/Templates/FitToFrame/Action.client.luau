@@ -68,6 +68,7 @@ local function captureTargets(folder: Folder)
 	local radiusByChild = {}
 	for _, child in folder:GetChildren() do
 		local model = Instance.new("Model")
+		model.Parent = folder --- same reason here and below
 		child.Parent = model
 
 		-- measure the radius as hypotenuse / 2 of the bounding box facing the camera
@@ -84,8 +85,8 @@ local function captureTargets(folder: Folder)
 	local outputFolder = Instance.new("Folder")
 	for _, child in folder:GetChildren() do
 		local model = Instance.new("Model")
-		child.Parent = model
 		model.Parent = workspace
+		child.Parent = model
 
 		local centerCF = model:GetPivot()
 		local rotationCF = centerCF.Rotation
@@ -127,7 +128,9 @@ local function capture()
 	local prevCharacterParent = character and character.Parent
 
 	camera.CameraType = Enum.CameraType.Scriptable
-	folder.Parent = nil
+	--- we can't really unparent to nill here because studo's undo history seems to mishandles an instance that is parented
+	--- to nil and then put back, undoing would also delete the folder anyway.
+	folder.Parent = ServerStorage
 	if character then
 		character.Parent = nil
 	end
