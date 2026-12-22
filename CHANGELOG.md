@@ -6,6 +6,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Upload images with `AssetService:CreatePlatformContentAsync`.
 - Remove the standalone uploader plugin.
 - Remove `PhotoboothBindings.reversible`. It couldn't record undo history when run from the command bar, and playtests have no undo history.
+- Fix mesh part default name to support the new obj exporter.
 
 ### [2.12.1] - 2026/11/04
 - Fix swapping between auto capture targets with orthographic projection type turned on.
