@@ -1,56 +1,61 @@
 --[[
 	Instructions:
-		1. Copy this template to the StarterGui.
+		1. Copy this template to the StarterGui and make sure its Action script is enabled.
 		2. Create a folder in the workspace named "FitToFrameTargets" and put all the models you want to capture in it.
-		3. Hide everything that is not in the target folder so that it is not visible in the workspace.
+		   Anchor the models so that they don't move during the playtest.
+		3. Hide everything that is not in the target folder so that it is not visible in the workspace. Your character
+		   still needs something to stand on, so make the floor transparent instead of removing it.
 		4. Resize the "CaptureFrame" to your desired dimensions.
 		5. Make any rotational adjustments to the targets as the camera will have identity rotation when taking the captures.
-		6. Run `require(game.ServerStorage.Photobooth.Bindings).execute(game.StarterGui.FitToFrame.Action)` in the command bar.
-		7. After completion your captures will be in a timestamped folder under the StarterGui.
+		6. Start a playtest and press the CAPTURE_KEY.
+		7. Stop the playtest. Your captures will be in a timestamped folder under the StarterGui.
+		8. Remove this template from the StarterGui before publishing your game.
+
+	CAPTURE_KEY
+		> The key that starts the capture during a playtest.
 
 	UNIFORM_SCALE
 		> If you have some capture targets that are larger than others you may want to use a consistent camera distance so
 		> that all targets are captured showing their relative size to each other.
-	
+
 	CAPTURE_DELAY
 		> This represents how much time to delay once the capture target is about to be captured. This can be useful
 		> when your targets have particles that need time to emit before capturing.
 --]]
 
+local CAPTURE_KEY = Enum.KeyCode.K
 local UNIFORM_SCALE = false
-local CAPTURE_DELAY = 0
+local CAPTURE_DELAY = 1
 
+local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local ServerStorage = game:GetService("ServerStorage")
+local UserInputService = game:GetService("UserInputService")
 
+ServerStorage:WaitForChild("Photobooth"):WaitForChild("Bindings")
 local Photobooth = require(ServerStorage.Photobooth.Bindings)
 
-local frame = script.Parent.CaptureFrame
-local folder = workspace:FindFirstChild("FitToFrameTargets") :: Folder
+local frame = script.Parent:WaitForChild("CaptureFrame") :: Frame
 
 -- Helpers
 
-local function validate()
-	-- we turn streaming turned off so that we can move models in/out of the workspace very quickly.
+local function getTargetFolder()
+	-- we need streaming turned off so that we can move models in/out of the workspace very quickly.
 	assert(not workspace.StreamingEnabled, "Cannot capture with streaming enabled turned on")
-	assert(folder, "No target folder found!")
 
 	assert(
 		frame.AnchorPoint == Vector2.new(0.5, 0.5) and frame.Position == UDim2.fromScale(0.5, 0.5),
 		"CaptureFrame must be in the center of the screen."
 	)
+
+	return assert(workspace:FindFirstChild("FitToFrameTargets") :: Folder?, "No target folder found!")
 end
 
 -- Capture
 
-local function capture()
+local function captureTargets(folder: Folder)
 	local camera = workspace.CurrentCamera :: Camera
 	local viewportSize = camera.ViewportSize
-
-	local prevCameraCFrame = camera.CFrame
-	local prevCameraType = camera.CameraType
-	camera.CameraType = Enum.CameraType.Scriptable
-	folder.Parent = nil
 
 	-- figure out the rect we're capturing and some math values we'll need to fit inside it
 	local rect = Photobooth.rect.fromGuiObject(frame)
@@ -94,39 +99,77 @@ local function capture()
 		Photobooth.yieldUntilNextFrame()
 
 		-- use photobooth to capture
-		local result = assert(
-			Photobooth.captureViewport({
-				rect = rect,
-				type = "NoSkybox",
-				delay = CAPTURE_DELAY,
-			}),
-			"Capture failed!"
-		)
-
-		result.Name = child.Name
-		result.Parent = outputFolder
+		local result = Photobooth.captureViewport({
+			rect = rect,
+			type = "NoSkybox",
+			delay = CAPTURE_DELAY,
+		})
 
 		model:PivotTo(centerCF)
 		child.Parent = folder
 		model:Destroy()
-	end
 
-	camera.CFrame = prevCameraCFrame
-	camera.CameraType = prevCameraType
-	folder.Parent = workspace
+		assert(result, "Capture failed!")
+		result.Name = child.Name
+		result.Parent = outputFolder
+	end
 
 	return outputFolder
 end
 
-validate()
+local function capture()
+	local folder = getTargetFolder()
+	local camera = workspace.CurrentCamera :: Camera
+	local character = (Players.LocalPlayer :: Player).Character
 
-local success, err = pcall(function()
-	local results = capture()
-	results.Name = (DateTime.now():ToIsoDate():gsub(":", "-"))
-	results.Archivable = false
-	results.Parent = StarterGui
+	local prevCameraCFrame = camera.CFrame
+	local prevCameraType = camera.CameraType
+	local prevCharacterParent = character and character.Parent
+
+	camera.CameraType = Enum.CameraType.Scriptable
+	folder.Parent = nil
+	if character then
+		character.Parent = nil
+	end
+
+	local success, result = pcall(captureTargets, folder)
+
+	if character then
+		character.Parent = prevCharacterParent
+	end
+	folder.Parent = workspace
+	camera.CFrame = prevCameraCFrame
+	camera.CameraType = prevCameraType
+
+	if not success then
+		error(result, 0)
+	end
+
+	return result
+end
+
+local isCapturing = false
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed or isCapturing or input.KeyCode ~= CAPTURE_KEY then
+		return
+	end
+
+	isCapturing = true
+
+	local success, err = pcall(function()
+		local results = capture()
+		results.Name = (DateTime.now():ToIsoDate():gsub(":", "-"))
+		results.Archivable = false
+		results.Parent = StarterGui
+	end)
+
+	isCapturing = false
+
+	if success then
+		print("Captures complete! Stop the playtest to process them.")
+	else
+		warn(err)
+	end
 end)
 
-if not success then
-	warn(err)
-end
+print(`Press {CAPTURE_KEY.Name} to capture.`)

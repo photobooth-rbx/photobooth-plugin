@@ -10,12 +10,6 @@ local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local StarterGui = game:GetService("StarterGui")
 
-local PLAYER_GUI: PlayerGui?
-pcall(function()
-	-- team create can cause there to be a player with no player gui
-	PLAYER_GUI = Players.LocalPlayer and Players.LocalPlayer.PlayerGui
-end)
-
 local UIHiderStatic = {}
 
 local UIHiderClass = {}
@@ -34,6 +28,12 @@ export type UIHider = typeof(setmetatable(
 local globalExclusionsSet = {}
 local globalExclusionsChanged = Signal.new()
 
+local function getPlayerGui(): PlayerGui?
+	-- team create can cause there to be a player with no player gui
+	local player = Players.LocalPlayer
+	return player and player:FindFirstChildWhichIsA("PlayerGui")
+end
+
 -- Constructor
 
 function UIHiderStatic.new(hiddenClasses: { string })
@@ -44,8 +44,9 @@ function UIHiderStatic.new(hiddenClasses: { string })
 	self.hiddenClasses = table.clone(hiddenClasses)
 
 	local uiSources: { Instance } = { CoreGui, StarterGui }
-	if PLAYER_GUI then
-		table.insert(uiSources, PLAYER_GUI)
+	local playerGui = getPlayerGui()
+	if playerGui then
+		table.insert(uiSources, playerGui)
 	end
 
 	for _, uiSource in uiSources do

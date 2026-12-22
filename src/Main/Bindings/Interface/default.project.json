@@ -1,5 +1,6 @@
 {
 	"name": "Interface",
+	"emitLegacyScripts": true,
 	"syncRules": [
 		{
 		"pattern": "**/LICENSE",

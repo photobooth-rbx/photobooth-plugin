@@ -79,6 +79,10 @@ local function createBindings(plugin: Plugin)
 	local interface = script.Interface:Clone()
 	interface.Name = "Bindings"
 
+	for _, action in interface.Templates:QueryDescendants("LocalScript") do
+		(action :: LocalScript).Enabled = true
+	end
+
 	local descendants = interface:GetDescendants()
 	table.insert(descendants, interface)
 
