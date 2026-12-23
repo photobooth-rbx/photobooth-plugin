@@ -1,5 +1,6 @@
 local StudioDeviceSimulatorService = game:GetService("StudioDeviceSimulatorService")
 local UserInputService = game:GetService("UserInputService")
+local SelectionService = game:GetService("Selection")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 
@@ -11,6 +12,22 @@ local UIHider = require(photoRoot.Tools.UIHider)
 
 local SPATIAL_EFFECT_HIDDEN_PROPERTIES: { [string]: { [string]: any } } = {
 	["BloomEffect"] = { Intensity = 0 },
+}
+
+local WORKSPACE_FREEZE: { [string]: { [string]: any } } = {
+	["Beam"] = { TextureSpeed = 0 },
+
+	["Fire"] = { TimeScale = 0 },
+	["Smoke"] = { TimeScale = 0 },
+	["Sparkles"] = { TimeScale = 0 },
+	["ParticleEmitter"] = { TimeScale = 0 },
+	["Explosion"] = { TimeScale = 0 },
+
+	["Terrain"] = { WaterWaveSpeed = 0 },
+}
+
+local UI_FREEZE: { [string]: { [string]: any } } = {
+	["ParticleEmitter2D"] = { TimeScale = 0 },
 }
 
 local SceneControl = {}
@@ -91,31 +108,21 @@ local function freezeCamera()
 	end)
 end
 
-local function freezeEmitters()
-	local propertiesMap: { [string]: { [string]: any } } = {
-		["Beam"] = { TextureSpeed = 0 },
-
-		["Fire"] = { TimeScale = 0 },
-		["Smoke"] = { TimeScale = 0 },
-		["Sparkles"] = { TimeScale = 0 },
-		["ParticleEmitter"] = { TimeScale = 0 },
-		["Explosion"] = { TimeScale = 0 },
-
-		["Terrain"] = { WaterWaveSpeed = 0 },
-	}
-
+local function freezeEmitters(roots: { Instance }, propertiesMap: { [string]: { [string]: any } })
 	local queries = {}
 	for className, _ in propertiesMap do
 		-- check the classname directly as opposed to IsA because we want specific instance type matching
 		table.insert(queries, `[ClassName = "{className}"]`)
 	end
-	local selector = table.concat(queries, " ,")
 
 	local undoCallbacks = {}
-	for _, descendant in workspace:QueryDescendants(selector) do
-		local properties = propertiesMap[descendant.ClassName]
-		if properties then
-			table.insert(undoCallbacks, SceneControl.setProperties(descendant, properties))
+	local selector = table.concat(queries, " ,")
+	for _, root in roots do
+		for _, descendant in root:QueryDescendants(selector) do
+			local properties = propertiesMap[descendant.ClassName]
+			if properties then
+				table.insert(undoCallbacks, SceneControl.setProperties(descendant, properties))
+			end
 		end
 	end
 
@@ -180,7 +187,9 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	trove:Add(hideMouse())
 	trove:Add(freezeCamera())
 	if isViewport then
-		trove:Add(freezeEmitters())
+		trove:Add(freezeEmitters({ workspace }, WORKSPACE_FREEZE))
+	else
+		trove:Add(freezeEmitters(UIHider.getSources(), UI_FREEZE))
 	end
 	trove:Add(pauseSimulation())
 
@@ -214,6 +223,17 @@ function SceneControl.emulatorEnforcement()
 	end)
 
 	return isEmulator, cleanup
+end
+
+function SceneControl.clearSelection(revert: boolean)
+	local selection = SelectionService:Get()
+	SelectionService:Set({})
+
+	return SceneControl.once(function()
+		if revert then
+			SelectionService:Set(selection)
+		end
+	end)
 end
 
 function SceneControl.hideScreenUI()

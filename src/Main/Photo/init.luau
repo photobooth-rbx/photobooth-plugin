@@ -90,14 +90,16 @@ function Photo.captureUI(options: Types.CaptureUIOptions)
 		alphaBleed = StateManager.settings:get().alphaBleedingEnabled,
 	}, options)
 
+	local trove = createIsCapturingTrove()
 	local processor = Captures.UserInterface.Processors[options.type]
+	trove:Add(SceneControl.clearSelection(false))
+
+	if options.delay and options.delay > 0 then
+		task.wait(options.delay)
+	end
 
 	local results: { DeferredCaptures.CaptureResult }
-	local trove = createIsCapturingTrove()
 	local success, err = SceneControl.freeze(false, function()
-		if options.delay and options.delay > 0 then
-			task.wait(options.delay)
-		end
 		results = processor(options, trove)
 	end)
 

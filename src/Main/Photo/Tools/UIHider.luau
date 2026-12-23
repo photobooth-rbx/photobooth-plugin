@@ -36,6 +36,15 @@ end
 
 -- Constructor
 
+function UIHiderStatic.getSources()
+	local uiSources: { Instance } = { CoreGui, StarterGui }
+	local playerGui = getPlayerGui()
+	if playerGui then
+		table.insert(uiSources, playerGui)
+	end
+	return uiSources
+end
+
 function UIHiderStatic.new(hiddenClasses: { string })
 	local self = setmetatable({}, UIHiderClass) :: UIHider
 
@@ -43,12 +52,7 @@ function UIHiderStatic.new(hiddenClasses: { string })
 	self.watchTroves = {}
 	self.hiddenClasses = table.clone(hiddenClasses)
 
-	local uiSources: { Instance } = { CoreGui, StarterGui }
-	local playerGui = getPlayerGui()
-	if playerGui then
-		table.insert(uiSources, playerGui)
-	end
-
+	local uiSources = UIHiderStatic.getSources()
 	for _, uiSource in uiSources do
 		self.trove:Add(uiSource.DescendantAdded:Connect(function(child)
 			self:_attemptWatch(child)

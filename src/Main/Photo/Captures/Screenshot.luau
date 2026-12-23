@@ -170,6 +170,10 @@ function Screenshot.isCapturingEnabled()
 	return StudioMode.isEditMode() or StudioMode.isPlaytestMode()
 end
 
+function Screenshot.isStudioCaptureServiceEnabled()
+	return isStudioCaptureServiceEnabled()
+end
+
 function Screenshot.captureUriAsync(): string
 	return getCaptureUriFuture():expect()
 end
