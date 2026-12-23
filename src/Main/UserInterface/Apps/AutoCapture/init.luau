@@ -37,6 +37,7 @@ local function hideWorkspace(callback: () -> ())
 		probe:Destroy()
 	end
 
+	local releaseHistory = SceneControl.guardHistory()
 	local recording = ChangeHistoryService:TryBeginRecording("AutoCapture", "Auto Capture")
 
 	local hidden = {}
@@ -57,16 +58,15 @@ local function hideWorkspace(callback: () -> ())
 		callback()
 	end)
 
+	releaseHistory()
+
 	for _, entry in hidden do
 		entry.instance.Parent = workspace
 		entry.instance.Archivable = entry.archivable
 	end
 
 	if recording then
-		ChangeHistoryService:FinishRecording(
-			recording,
-			if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
-		)
+		ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 	end
 
 	if not ok then
