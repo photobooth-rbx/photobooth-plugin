@@ -73,10 +73,11 @@ end
 
 const function detach(instance: Instance): () -> ()
 	local wasArchivable = instance.Archivable
+	local parent = instance.Parent :: Instance
 
-	hideDetached(instance)
+	hideDetached(instance) --> sets parent to nil lol
 	return function()
-		reattach(instance, instance.parent::Instance, wasArchivable)
+		reattach(instance, parent, wasArchivable)
 	end
 end
 
@@ -408,9 +409,11 @@ function SceneControl.applyRetroLighting()
 	local retroGrading = Instance.new("ColorGradingEffect")
 	retroGrading.Name = "PhotoboothRetroGrading"
 	retroGrading.TonemapperPreset = Enum.TonemapperPreset.Retro
+	retroGrading.Archivable = false
 	retroGrading.Parent = Lighting
 
 	return SceneControl.once(function()
+		retroGrading:Destroy()
 		unhideClouds()
 		setAtmosphereHidden(false)
 
@@ -420,7 +423,6 @@ function SceneControl.applyRetroLighting()
 			reattachEffect()
 		end
 		
-		retroGrading:Destroy()
 	end)
 end
 
