@@ -210,15 +210,6 @@ function UIBoundsClass.new(subject: GuiObject, scale: Vector2): UIBounds
 
 	self:SetColor(Color3.new(1, 1, 1))
 
-	if not self:_isInsideViewport() then
-		self:Destroy()
-		error(
-			`UIBounds: "{subject.Name}" does not fit inside the viewport when captured at scale {scale}.`
-				.. " Lower the scale, enlarge the viewport, or move the UI away from the edge.",
-			0
-		)
-	end
-
 	return self
 end
 
@@ -363,12 +354,6 @@ function UIBoundsClass._scaleSubject(self: UIBounds, scale: number)
 	self.trove:Add(uiScale)
 end
 
-function UIBoundsClass._isInsideViewport(self: UIBounds): boolean
-	local viewportSize = (workspace.CurrentCamera :: Camera).ViewportSize
-	local rect = RenderRect.fromAbs(RenderRect.toScreenPosition(self.boundsMin), self.boundsMax - self.boundsMin)
-	return rect.Min.X >= 0 and rect.Min.Y >= 0 and rect.Max.X <= viewportSize.X and rect.Max.Y <= viewportSize.Y
-end
-
 function UIBoundsClass._createSurface(self: UIBounds)
 	local subjectGui = self.subjectGui
 
@@ -399,6 +384,12 @@ function UIBoundsClass._createBackgroundFrame(self: UIBounds)
 end
 
 -- Public
+
+function UIBoundsClass.IsInsideViewport(self: UIBounds): boolean
+	local viewportSize = (workspace.CurrentCamera :: Camera).ViewportSize
+	local rect = RenderRect.fromAbs(RenderRect.toScreenPosition(self.boundsMin), self.boundsMax - self.boundsMin)
+	return rect.Min.X >= 0 and rect.Min.Y >= 0 and rect.Max.X <= viewportSize.X and rect.Max.Y <= viewportSize.Y
+end
 
 function UIBoundsClass.GetRect(self: UIBounds)
 	local scaleOS = StateManager.temporary:get().scaleOS

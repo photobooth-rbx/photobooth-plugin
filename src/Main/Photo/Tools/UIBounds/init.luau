@@ -19,8 +19,13 @@ local UIBounds = {}
 
 function UIBounds.new(subject: GuiObject, scale: Vector2): UIBounds
 	if Screenshot.isStudioCaptureServiceEnabled() and UIBoundsInPlace.isSupported(subject) then
-		return UIBoundsInPlace.new(subject, scale) :: any
+		local inPlace = UIBoundsInPlace.new(subject, scale)
+		if inPlace:IsInsideViewport() then
+			return inPlace :: any
+		end
+		inPlace:Destroy()
 	end
+
 	return UIBoundsScreen.new(subject, scale) :: any
 end
 
