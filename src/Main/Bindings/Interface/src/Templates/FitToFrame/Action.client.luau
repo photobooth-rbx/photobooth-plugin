@@ -128,7 +128,7 @@ local function capture()
 	local prevCharacterParent = character and character.Parent
 
 	camera.CameraType = Enum.CameraType.Scriptable
-	--- we can't really unparent to nill here because studo's undo history seems to mishandles an instance that is parented
+	--- we can't really unparent to nil here because studio's undo history seems to mishandle an instance that is parented
 	--- to nil and then put back, undoing would also delete the folder anyway.
 	folder.Parent = ServerStorage
 	if character then
