@@ -106,8 +106,8 @@ local function clampRect(
 
 	local maxCaptureSize = Constants.MaxEditModeCaptureRectSize
 
-	local maxWidth = math.min(maxCaptureSize.X * scaleOS.X, boundMaxX - boundMinX)
-	local maxHeight = math.min(maxCaptureSize.Y * scaleOS.Y, boundMaxY - boundMinY)
+	local maxWidth = math.min(maxCaptureSize.X, boundMaxX - boundMinX)
+	local maxHeight = math.min(maxCaptureSize.Y, boundMaxY - boundMinY)
 
 	local minWidth = 0
 	local minHeight = 0
