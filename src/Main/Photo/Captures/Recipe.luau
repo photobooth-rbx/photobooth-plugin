@@ -86,6 +86,8 @@ export type Recipe = typeof(setmetatable(
 		slots: { [SlotId]: Source },
 		nextSlot: SlotId,
 		deferCaptures: boolean,
+		canvasUri: string?,
+		isScaleValidated: boolean,
 		compose: Compose?,
 		alphaBleed: boolean,
 	},
@@ -107,6 +109,12 @@ local function resolve(self: Recipe, slot: SlotId?): EditableImage?
 	local image = Screenshot.fromDeferredAsync(source.capture, source.skipScaleValidation)
 	self.slots[slot] = { kind = "image", image = image }
 	return image
+end
+
+local function getCanvasUriAsync(self: Recipe): string
+	local canvasUri = self.canvasUri or Screenshot.captureUriAsync()
+	self.canvasUri = canvasUri
+	return canvasUri
 end
 
 local function destroyImages(self: Recipe, except: EditableImage?)
@@ -168,6 +176,8 @@ function Recipe.new()
 	self.slots = {}
 	self.nextSlot = 1
 	self.deferCaptures = StudioMode.isPlaytestMode()
+	self.canvasUri = nil
+	self.isScaleValidated = false
 	self.compose = nil
 	self.alphaBleed = false
 	return self
@@ -184,7 +194,17 @@ function Recipe.capture(self: Recipe, rect: Rect, isFullscreen: boolean?, skipSc
 			skipScaleValidation = not not skipScaleValidation,
 		}
 	else
-		self.slots[slot] = { kind = "image", image = Screenshot.rect(rect, isFullscreen, skipScaleValidation) }
+		if not (skipScaleValidation or self.isScaleValidated) then
+			Screenshot.validateStudioCaptureScaleAsync()
+			self.isScaleValidated = true
+		end
+
+		self.slots[slot] = {
+			kind = "image",
+			image = Screenshot.rect(rect, function()
+				return getCanvasUriAsync(self)
+			end, isFullscreen, skipScaleValidation),
+		}
 	end
 
 	return slot
