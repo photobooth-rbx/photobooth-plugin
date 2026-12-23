@@ -1,4 +1,5 @@
 local StudioDeviceSimulatorService = game:GetService("StudioDeviceSimulatorService")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local UserInputService = game:GetService("UserInputService")
 local SelectionService = game:GetService("Selection")
 local RunService = game:GetService("RunService")
@@ -30,9 +31,74 @@ local UI_FREEZE: { [string]: { [string]: any } } = {
 	["ParticleEmitter2D"] = { TimeScale = 0 },
 }
 
+local HISTORY_INTERRUPTED_WARN =
+	"WARN: Photobooth: The capture was discarded because an undo or redo changed the scene. Please try again."
+
 local SceneControl = {}
 
+type HistoryMethod = "Undo" | "Redo"
+
+local historyGuardCount = 0
+local historyInterruptions = 0
+local historyGuardTrove = Trove.new()
+local pendingHistoryReversals: { HistoryMethod } = {}
+local ignoredHistoryEvents: { [HistoryMethod]: number } = { Undo = 0, Redo = 0 }
+
 -- Private
+
+local function flushHistoryReversals()
+	while #pendingHistoryReversals > 0 do
+		local method = table.remove(pendingHistoryReversals) :: HistoryMethod
+		ignoredHistoryEvents[method] += 1
+
+		local success, err: string? = pcall(function()
+			if method == "Undo" then
+				ChangeHistoryService:Undo()
+			else
+				ChangeHistoryService:Redo()
+			end
+		end)
+
+		if not success then
+			ignoredHistoryEvents[method] -= 1
+			historyInterruptions += 1
+			warn(`Photobooth: Failed to block an undo/redo during capture. {err}`)
+		end
+	end
+end
+
+local function onHistoryEvent(method: HistoryMethod, reversal: HistoryMethod)
+	if ignoredHistoryEvents[method] > 0 then
+		ignoredHistoryEvents[method] -= 1
+		return
+	end
+
+	if method == "Redo" then
+		historyInterruptions += 1
+	end
+
+	table.insert(pendingHistoryReversals, reversal)
+	task.defer(flushHistoryReversals)
+end
+
+local function getDetacher(instances: { Instance }, parent: Instance)
+	local archivables = {}
+	for i, instance in instances do
+		archivables[i] = instance.Archivable
+	end
+
+	return function(detached: boolean)
+		for i, instance in instances do
+			if detached then
+				instance.Archivable = false
+				instance.Parent = nil
+			else
+				instance.Parent = parent
+				instance.Archivable = archivables[i]
+			end
+		end
+	end
+end
 
 local function getSpatialEffects()
 	local effects: { PostEffect } = {}
@@ -181,7 +247,32 @@ function SceneControl.setProperties(instance: Instance, properties: { [string]: 
 	end)
 end
 
+function SceneControl.guardHistory()
+	historyGuardCount += 1
+	if historyGuardCount == 1 then
+		ignoredHistoryEvents.Undo = 0
+		ignoredHistoryEvents.Redo = 0
+
+		historyGuardTrove:Add(ChangeHistoryService.OnUndo:Connect(function()
+			onHistoryEvent("Undo", "Redo")
+		end))
+		historyGuardTrove:Add(ChangeHistoryService.OnRedo:Connect(function()
+			onHistoryEvent("Redo", "Undo")
+		end))
+	end
+
+	return SceneControl.once(function()
+		flushHistoryReversals()
+		historyGuardCount -= 1
+		if historyGuardCount == 0 then
+			historyGuardTrove:Clean()
+		end
+	end)
+end
+
 function SceneControl.freeze(isViewport: boolean, callback: () -> ())
+	local releaseHistory = SceneControl.guardHistory()
+	local prevInterruptions = historyInterruptions
 	local trove = Trove.new()
 
 	trove:Add(hideMouse())
@@ -194,7 +285,13 @@ function SceneControl.freeze(isViewport: boolean, callback: () -> ())
 	trove:Add(pauseSimulation())
 
 	local success, err: string? = pcall(callback)
+	releaseHistory()
 	trove:Destroy()
+
+	if success and historyInterruptions ~= prevInterruptions then
+		return false, HISTORY_INTERRUPTED_WARN
+	end
+
 	return success, err
 end
 
@@ -248,14 +345,14 @@ function SceneControl.hideColorCorrections()
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("ColorCorrectionEffect") then
 			table.insert(effects, child)
-			child.Parent = nil
 		end
 	end
 
+	local setDetached = getDetacher(effects, Lighting)
+	setDetached(true)
+
 	return SceneControl.once(function()
-		for _, effect in effects do
-			effect.Parent = Lighting
-		end
+		setDetached(false)
 	end)
 end
 
@@ -308,12 +405,7 @@ function SceneControl.getAtmosphereHider()
 		end
 	end
 
-	return function(hidden: boolean)
-		local parent = if hidden then nil else Lighting
-		for _, atmosphere in atmospheres do
-			atmosphere.Parent = parent
-		end
-	end
+	return getDetacher(atmospheres, Lighting)
 end
 
 function SceneControl.isGradedLightingRequired()
@@ -331,15 +423,15 @@ function SceneControl.hideClouds()
 	local clouds = {}
 	for _, child in workspace.Terrain:GetChildren() do
 		if child:IsA("Clouds") then
-			child.Parent = nil
 			table.insert(clouds, child)
 		end
 	end
 
+	local setDetached = getDetacher(clouds, workspace.Terrain)
+	setDetached(true)
+
 	return SceneControl.once(function()
-		for _, cloud in clouds do
-			cloud.Parent = workspace.Terrain
-		end
+		setDetached(false)
 	end)
 end
 
@@ -355,12 +447,15 @@ function SceneControl.applyRetroLighting()
 	local effects = {}
 	for _, child in Lighting:GetChildren() do
 		if child:IsA("ColorGradingEffect") then
-			child.Parent = nil
 			table.insert(effects, child)
 		end
 	end
 
+	local setGradingDetached = getDetacher(effects, Lighting)
+	setGradingDetached(true)
+
 	local retroGrading = Instance.new("ColorGradingEffect")
+	retroGrading.Archivable = false
 	retroGrading.Name = "PhotoboothRetroGrading"
 	retroGrading.TonemapperPreset = Enum.TonemapperPreset.Retro
 	retroGrading.Parent = Lighting
@@ -371,9 +466,7 @@ function SceneControl.applyRetroLighting()
 
 		Lighting.ExposureCompensation = exposureCompensation
 
-		for _, effect in effects do
-			effect.Parent = Lighting
-		end
+		setGradingDetached(false)
 
 		retroGrading:Destroy()
 	end)
