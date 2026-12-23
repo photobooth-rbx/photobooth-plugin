@@ -27,10 +27,14 @@ local function getViewportSize()
 end
 
 local function isStudioCaptureServiceEnabled()
+	if not (ALLOW_STUDIO_CAPTURE_SERVICE and StudioMode.isEditMode()) then
+		return false
+	end
+
 	local success, result = pcall(function()
 		return not not settings():GetFFlag("ImageScreenCaptureEnabled4")
 	end)
-	return ALLOW_STUDIO_CAPTURE_SERVICE and success and result
+	return success and result
 end
 
 local function getStudioCaptureAsync(rect: Rect?)
@@ -47,16 +51,6 @@ local function getStudioCaptureAsync(rect: Rect?)
 	end
 
 	return capture
-end
-
-local function getEditImageFromStudioCapture(capture: StudioScreenshotCapture)
-	local editImage = AssetService:CreateEditableImage({
-		Size = capture.Resolution,
-	})
-
-	editImage:WritePixelsBuffer(Vector2.zero, capture.Resolution, capture:GetBuffer())
-	capture:Destroy()
-	return editImage
 end
 
 local function getCaptureUriFuture()
@@ -76,6 +70,21 @@ end
 
 local function takeCaptureServiceEditImageAsync()
 	return editImageFromUriAsync(getCaptureUriFuture():expect())
+end
+
+local function createCanvasAsync(size: Vector2, getCanvasUriAsync: () -> string): EditableImage
+	local createLimit = Constants.MaxEditModeCaptureRectSize
+	if size.X <= createLimit.X and size.Y <= createLimit.Y then
+		return AssetService:CreateEditableImage({ Size = size })
+	end
+
+	local canvas = editImageFromUriAsync(getCanvasUriAsync())
+	local canvasSize = canvas.Size
+	if canvasSize ~= size then
+		canvas:Destroy()
+		error(`Expected a {size.X} x {size.Y} canvas, but got {canvasSize.X} x {canvasSize.Y}.`, 0)
+	end
+	return canvas
 end
 
 local function validateScale(viewportCaptureSize: Vector2, viewportSize: Vector2, scaleOS: Vector2)
@@ -118,32 +127,39 @@ local function fromCaptureServiceAsync(
 	return result
 end
 
-local function screenshot(rect: Rect?, skipScaleValidation: boolean?): EditableImage
+local function fromStudioCaptureServiceAsync(
+	rect: Rect?,
+	viewportSize: Vector2,
+	scaleOS: Vector2,
+	getCanvasUriAsync: () -> string,
+	skipScaleValidation: boolean?
+): EditableImage
+	local capture = getStudioCaptureAsync(rect)
+
+	local success, result = pcall(function()
+		if not skipScaleValidation then
+			validateScale(capture.OriginalSize + capture.Position, viewportSize, scaleOS)
+		end
+
+		local editImage = createCanvasAsync(capture.Resolution, getCanvasUriAsync)
+		editImage:WritePixelsBuffer(Vector2.zero, capture.Resolution, capture:GetBuffer())
+		return editImage
+	end)
+	capture:Destroy()
+
+	if not success then
+		error(result, 0)
+	end
+
+	return result
+end
+
+local function screenshot(rect: Rect?, getCanvasUriAsync: () -> string, skipScaleValidation: boolean?): EditableImage
 	local viewportSize = getViewportSize()
 	local scaleOS = StateManager.temporary:get().scaleOS
 
 	if isStudioCaptureServiceEnabled() then
-		local captureSize = if rect then rect.Max - rect.Min else viewportSize
-		local createLimit = Constants.MaxEditModeCaptureRectSize
-
-		if not (captureSize.X > createLimit.X or captureSize.Y > createLimit.Y) then
-			local capture = getStudioCaptureAsync(rect)
-			local viewportCaptureSize = capture.OriginalSize + capture.Position
-			local editImage = getEditImageFromStudioCapture(capture)
-
-			if not skipScaleValidation then
-				local success, err: string? = pcall(function()
-					validateScale(viewportCaptureSize, viewportSize, scaleOS)
-				end)
-
-				if not success then
-					editImage:Destroy()
-					error(err, 0)
-				end
-			end
-
-			return editImage
-		end
+		return fromStudioCaptureServiceAsync(rect, viewportSize, scaleOS, getCanvasUriAsync, skipScaleValidation)
 	end
 
 	return fromCaptureServiceAsync(getCaptureUriFuture():expect(), rect, viewportSize, scaleOS, skipScaleValidation)
@@ -165,7 +181,15 @@ function Screenshot.isCapturingEnabled()
 	return StudioMode.isEditMode() or StudioMode.isPlaytestMode()
 end
 
+function Screenshot.captureUriAsync(): string
+	return getCaptureUriFuture():expect()
+end
+
 function Screenshot.calculateScaleOSAsync()
+	if StudioMode.isPlaytestMode() then
+		return StateManager.temporary:get().scaleOS
+	end
+
 	local scaleOS: Vector2
 	local viewportSize = getViewportSize()
 
@@ -199,16 +223,21 @@ function Screenshot.isFullscreenRect(rect: Rect)
 	return rect.Min == Vector2.zero and rect.Max == scaledViewportSize
 end
 
-function Screenshot.rect(rect: Rect, isFullscreen: boolean?, skipScaleValidation: boolean?)
+function Screenshot.rect(
+	rect: Rect,
+	getCanvasUriAsync: () -> string,
+	isFullscreen: boolean?,
+	skipScaleValidation: boolean?
+)
 	if isFullscreen == nil then
 		isFullscreen = Screenshot.isFullscreenRect(rect)
 	end
 
 	if isFullscreen then
-		return screenshot(nil, skipScaleValidation)
+		return screenshot(nil, getCanvasUriAsync, skipScaleValidation)
 	else
 		assertRectSize(rect)
-		return screenshot(rect, skipScaleValidation)
+		return screenshot(rect, getCanvasUriAsync, skipScaleValidation)
 	end
 end
 
