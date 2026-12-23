@@ -87,6 +87,7 @@ export type Recipe = typeof(setmetatable(
 		nextSlot: SlotId,
 		deferCaptures: boolean,
 		canvasUri: string?,
+		isScaleValidated: boolean,
 		compose: Compose?,
 		alphaBleed: boolean,
 	},
@@ -176,6 +177,7 @@ function Recipe.new()
 	self.nextSlot = 1
 	self.deferCaptures = StudioMode.isPlaytestMode()
 	self.canvasUri = nil
+	self.isScaleValidated = false
 	self.compose = nil
 	self.alphaBleed = false
 	return self
@@ -192,6 +194,11 @@ function Recipe.capture(self: Recipe, rect: Rect, isFullscreen: boolean?, skipSc
 			skipScaleValidation = not not skipScaleValidation,
 		}
 	else
+		if not (skipScaleValidation or self.isScaleValidated) then
+			Screenshot.validateStudioCaptureScaleAsync()
+			self.isScaleValidated = true
+		end
+
 		self.slots[slot] = {
 			kind = "image",
 			image = Screenshot.rect(rect, function()

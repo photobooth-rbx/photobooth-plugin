@@ -127,20 +127,10 @@ local function fromCaptureServiceAsync(
 	return result
 end
 
-local function fromStudioCaptureServiceAsync(
-	rect: Rect?,
-	viewportSize: Vector2,
-	scaleOS: Vector2,
-	getCanvasUriAsync: () -> string,
-	skipScaleValidation: boolean?
-): EditableImage
+local function fromStudioCaptureServiceAsync(rect: Rect?, getCanvasUriAsync: () -> string): EditableImage
 	local capture = getStudioCaptureAsync(rect)
 
 	local success, result = pcall(function()
-		if not skipScaleValidation then
-			validateScale(capture.OriginalSize + capture.Position, viewportSize, scaleOS)
-		end
-
 		local editImage = createCanvasAsync(capture.Resolution, getCanvasUriAsync)
 		editImage:WritePixelsBuffer(Vector2.zero, capture.Resolution, capture:GetBuffer())
 		return editImage
@@ -155,13 +145,12 @@ local function fromStudioCaptureServiceAsync(
 end
 
 local function screenshot(rect: Rect?, getCanvasUriAsync: () -> string, skipScaleValidation: boolean?): EditableImage
-	local viewportSize = getViewportSize()
-	local scaleOS = StateManager.temporary:get().scaleOS
-
 	if isStudioCaptureServiceEnabled() then
-		return fromStudioCaptureServiceAsync(rect, viewportSize, scaleOS, getCanvasUriAsync, skipScaleValidation)
+		return fromStudioCaptureServiceAsync(rect, getCanvasUriAsync)
 	end
 
+	local viewportSize = getViewportSize()
+	local scaleOS = StateManager.temporary:get().scaleOS
 	return fromCaptureServiceAsync(getCaptureUriFuture():expect(), rect, viewportSize, scaleOS, skipScaleValidation)
 end
 
@@ -195,7 +184,7 @@ function Screenshot.calculateScaleOSAsync()
 
 	if isStudioCaptureServiceEnabled() then
 		local capture = getStudioCaptureAsync()
-		scaleOS = capture.OriginalSize / viewportSize
+		scaleOS = capture.Resolution / viewportSize
 		capture:Destroy()
 	else
 		local editImage = takeCaptureServiceEditImageAsync()
@@ -204,6 +193,19 @@ function Screenshot.calculateScaleOSAsync()
 	end
 
 	return scaleOS
+end
+
+function Screenshot.validateStudioCaptureScaleAsync()
+	if not isStudioCaptureServiceEnabled() then
+		return
+	end
+
+	local viewportSize = getViewportSize()
+	local capture = getStudioCaptureAsync()
+	local captureSize = capture.Resolution
+	capture:Destroy()
+
+	validateScale(captureSize, viewportSize, StateManager.temporary:get().scaleOS)
 end
 
 function Screenshot.isUnitScaleOS(scaleOS: Vector2)
