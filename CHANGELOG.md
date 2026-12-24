@@ -1,6 +1,9 @@
 # Changelog
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### Unreleased
+- Add better guarding for destroyed instances mid auto-capture.
+
 ### [3.0.0] - 2026/12/23
 - Draw Lucide icons from the 48px sheet at their display size so they stay sharp on scaled displays.
 - Upload images with `AssetService:CreatePlatformContentAsync`.

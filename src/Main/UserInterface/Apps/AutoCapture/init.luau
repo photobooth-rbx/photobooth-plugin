@@ -60,9 +60,20 @@ local function hideWorkspace(callback: () -> ())
 
 	releaseHistory()
 
+	local failRestoreCount = 0
 	for _, entry in hidden do
-		entry.instance.Parent = workspace
-		entry.instance.Archivable = entry.archivable
+		local success = pcall(function()
+			entry.instance.Parent = workspace
+			entry.instance.Archivable = entry.archivable
+		end)
+
+		if not success then
+			failRestoreCount = failRestoreCount + 1
+		end
+	end
+
+	if failRestoreCount > 0 then
+		warn(`Photobooth: Failed to restore {failRestoreCount} instances.`)
 	end
 
 	if recording then
